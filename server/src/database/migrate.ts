@@ -69,6 +69,11 @@ export async function migrate(log: (m: string) => void = console.log): Promise<v
       ('GROWTH', 'Growth', 59, 5, 25, 20000, '["marketing","loyalty","multi_store","advanced_analytics"]'),
       ('ENTERPRISE', 'Enterprise', 199, NULL, NULL, NULL, '["marketing","loyalty","multi_store","advanced_analytics","api","webhooks"]')`);
   } finally { await db.close(); }
+  // Row-Level Security hides tenant rows even from the owner, so tenant data is touched through the platform login.
+  const platform = await new sql.ConnectionPool({ ...adminConfig(env.DB_NAME), user: env.DB_PLATFORM_USER, password: env.DB_PLATFORM_PASSWORD }).connect();
+  try {
+    await platform.query(`INSERT dbo.RolePermissions (TenantId, RoleId, Permission) SELECT r.TenantId, r.Id, p.Code FROM dbo.Roles r CROSS JOIN dbo.Permissions p WHERE r.IsSystem = 1 AND NOT EXISTS (SELECT 1 FROM dbo.RolePermissions x WHERE x.TenantId = r.TenantId AND x.RoleId = r.Id AND x.Permission = p.Code)`);
+  } finally { await platform.close(); }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   migrate().then(() => process.exit(0), (e) => { console.error(e.message ?? e); process.exit(1); });

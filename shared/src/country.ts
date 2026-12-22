@@ -60,6 +60,8 @@ export const countryPackSchema = z.object({
     code: z.string().min(1).max(30), label: z.string(), kind: z.enum(['CASH', 'CARD', 'WALLET', 'BANK']), provider: z.string().nullable().default(null),
   })).min(1),
   offlineSales: z.boolean(),
+  /** VAT paid to suppliers can be reclaimed. False where purchase tax is simply a cost (US sales tax). */
+  inputTaxRecoverable: z.boolean().default(true),
   complianceNotes: z.array(z.string()).default([]),
 }).superRefine((p, ctx) => {
   const codes = new Set(p.taxCodes.map((c) => c.code));

@@ -1,0 +1,41 @@
+# Local stack: docker compose --env-file server/.env up -d
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    # Trace flag 11042 works around a documented fault where SESSION_CONTEXT can be wrong in parallel plans.
+    command: ["/opt/mssql/bin/sqlservr", "-T11042"]
+    environment: { ACCEPT_EULA: "Y", MSSQL_SA_PASSWORD: "${DB_ADMIN_PASSWORD:?set DB_ADMIN_PASSWORD}", MSSQL_PID: Developer }
+    ports: ["127.0.0.1:1433:1433"]
+    volumes: ["mssql:/var/opt/mssql"]
+    healthcheck: { test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"], interval: 10s, retries: 20, start_period: 20s }
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6379:6379"]
+    volumes: ["redis:/data"]
+  migrate:
+    build: .
+    profiles: [app]
+    command: ["node", "dist/migrate.js"]
+    env_file: server/.env
+    environment: &hosts { DB_HOST: mssql, REDIS_URL: "redis://redis:6379" }
+    depends_on: { mssql: { condition: service_healthy } }
+  api:
+    build: .
+    profiles: [app]
+    env_file: server/.env
+    environment: { <<: *hosts, NODE_ENV: production }
+    ports: ["127.0.0.1:4000:4000"]
+    volumes: ["files:/app/server/storage"]
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_started } }
+    stop_grace_period: 30s
+  worker:
+    build: .
+    profiles: [app]
+    command: ["node", "dist/worker.js"]
+    env_file: server/.env
+    environment: { <<: *hosts, NODE_ENV: production }
+    volumes: ["files:/app/server/storage"]
+    depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_started } }
+    stop_grace_period: 30s
+volumes: { mssql: {}, redis: {}, files: {} }

@@ -12,7 +12,7 @@ export interface Page<T = Row> { rows: T[]; meta: { page: number; limit: number;
 
 const IDENT = /^[A-Za-z][A-Za-z0-9]*$/;
 const ident = (n: string) => { if (!IDENT.test(n)) throw new Error(`Unsafe identifier: ${n}`); return `[${n}]`; };
-const camel = (k: string) => k[0].toLowerCase() + k.slice(1);
+const camel = (k: string) => (k === k.toUpperCase() ? k.toLowerCase() : k[0].toLowerCase() + k.slice(1));
 
 /** DB row → API shape: camelCase names; FooJson columns are parsed and exposed as foo. */
 function mapRow(r: Row): Row {
@@ -100,7 +100,7 @@ export class Uow {
   async get<T = Row>(table: string, id: number, what?: string): Promise<T> { const r = await this.find<T>(table, id); if (!r) throw notFound(what); return r; }
 
   /** Server-side paging with an allow-list of sortable columns. */
-  async page<T = Row>(o: { select: string; from: string; where?: (string | null | undefined | false)[]; params?: Params; sort: Record<string, string>; defaultSort: string; query: PageQuery; tie?: string }): Promise<Page<T>> {
+  async page<T = Row>(o: { select: string; from: string; where?: (string | number | null | undefined | false)[]; params?: Params; sort: Record<string, string>; defaultSort: string; query: PageQuery; tie?: string }): Promise<Page<T>> {
     const { page, limit, sort, dir } = o.query;
     const where = (o.where ?? []).filter(Boolean).join(' AND ');
     const order = sort && Object.hasOwn(o.sort, sort) ? `${o.sort[sort]} ${dir === 'desc' ? 'DESC' : 'ASC'}` : o.defaultSort;

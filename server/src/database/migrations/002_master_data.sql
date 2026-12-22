@@ -142,3 +142,14 @@ CREATE TABLE dbo.JournalLines (
 ) WITH (LEDGER = ON (APPEND_ONLY = ON));
 CREATE TABLE dbo.PeriodLocks (TenantId BIGINT NOT NULL, LegalEntityId BIGINT NOT NULL, LockedThrough DATE NOT NULL, LockedBy BIGINT NULL, LockedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), PRIMARY KEY (TenantId, LegalEntityId), FOREIGN KEY (TenantId, LegalEntityId) REFERENCES dbo.LegalEntities);
 GO
+CREATE TABLE dbo.Employees (
+  TenantId BIGINT NOT NULL REFERENCES dbo.Tenants(Id), Id BIGINT IDENTITY NOT NULL, UserId BIGINT NULL, Code NVARCHAR(20) NOT NULL, Name NVARCHAR(120) NOT NULL, Phone NVARCHAR(30) NULL, Email NVARCHAR(200) NULL, Designation NVARCHAR(80) NULL, StoreId BIGINT NULL, JoinDate DATE NULL, LeaveDate DATE NULL,
+  Status NVARCHAR(12) NOT NULL DEFAULT 'ACTIVE' CHECK (Status IN ('ACTIVE','INACTIVE')), RowVer ROWVERSION, PRIMARY KEY (TenantId, Id), UNIQUE (TenantId, Code), FOREIGN KEY (TenantId, UserId) REFERENCES dbo.Users, FOREIGN KEY (TenantId, StoreId) REFERENCES dbo.Stores
+);
+CREATE UNIQUE INDEX UX_Employees_User ON dbo.Employees (TenantId, UserId) WHERE UserId IS NOT NULL;
+CREATE TABLE dbo.Attendance (
+  TenantId BIGINT NOT NULL, Id BIGINT IDENTITY NOT NULL, EmployeeId BIGINT NOT NULL, StoreId BIGINT NULL, WorkDate DATE NOT NULL, ClockIn DATETIME2 NOT NULL, ClockOut DATETIME2 NULL, Note NVARCHAR(200) NULL, CHECK (ClockOut IS NULL OR ClockOut >= ClockIn),
+  PRIMARY KEY (TenantId, Id), INDEX IX_Att (TenantId, EmployeeId, WorkDate), FOREIGN KEY (TenantId, EmployeeId) REFERENCES dbo.Employees, FOREIGN KEY (TenantId, StoreId) REFERENCES dbo.Stores
+);
+CREATE UNIQUE INDEX UX_Attendance_Open ON dbo.Attendance (TenantId, EmployeeId) WHERE ClockOut IS NULL;
+GO

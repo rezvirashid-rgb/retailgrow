@@ -22,6 +22,7 @@ export async function requireUser(req: Request, _res: Response, next: NextFuncti
   // The store header only selects among stores the user already has; it never grants access.
   const wanted = Number(req.get('x-store-id')) || null;
   if (wanted && !p.storeIds.includes(wanted)) throw forbidden('You do not have access to this store');
+  (req as any).principal = p;
   (req as any).ctx = { tenantId: p.tenantId, actorType: 'USER', userId: p.userId, userName: p.name, perms: p.perms, features: p.features, storeId: wanted, correlationId: (req as any).correlationId, ip: req.ip ?? null } satisfies Ctx;
   next();
 }

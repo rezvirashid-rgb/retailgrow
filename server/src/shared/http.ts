@@ -22,7 +22,7 @@ export const optText = (max: number) => z.string().trim().max(max).nullish().tra
 export const rowVer = z.string().regex(/^[0-9a-f]{16}$/i).nullish();
 
 type Out<S> = S extends ZodType<infer O> ? O : undefined;
-export interface Handler<B, Q> { db: Uow; ctx: Ctx; body: B; query: Q; params: Record<string, number>; raw: Record<string, string>; req: Request; res: Response }
+export interface Handler<B, Q> { db: Uow; /** Result of `before`. */ pre: any; ctx: Ctx; body: B; query: Q; params: Record<string, number>; raw: Record<string, string>; req: Request; res: Response }
 export interface RouteDef<B extends ZodType | undefined = undefined, Q extends ZodType | undefined = undefined> {
   method: 'get' | 'post' | 'patch' | 'put' | 'delete'; path: string; tag: string; summary: string;
   /** Any one of these permissions. Omit only for `auth: 'self'` routes. */
@@ -30,6 +30,8 @@ export interface RouteDef<B extends ZodType | undefined = undefined, Q extends Z
   body?: B; query?: Q; list?: boolean;
   /** 'required' = the client must send Idempotency-Key. All other writes honour the header if present. */
   idempotency?: 'required'; status?: number;
+  /** Runs before the transaction opens. Anything that needs its own transaction (PIN checks) or the network goes here, never inside the handler. */
+  before?: (h: { ctx: Ctx; body: Out<B>; params: Record<string, number> }) => Promise<unknown>;
   /** Called inside a tenant transaction, except for public/platform routes which open their own. */
   handler: (h: Handler<Out<B>, Q extends ZodType ? Out<Q> & PageQuery : PageQuery>) => Promise<unknown>;
 }
@@ -60,7 +62,8 @@ export function defineRoutes(prefix: string) {
       const csv = def.list && query.format === 'csv';
       if (csv) { if (!can(ctx, 'data.export')) throw forbidden('You do not have permission to export data'); query.page = 1; query.limit = 10000; }
 
-      const call = (db: Uow) => (def.handler as any)({ db, ctx, body, query, params, raw, req, res });
+      const pre = def.before ? await def.before({ ctx, body: body as any, params }) : undefined;
+      const call = (db: Uow) => (def.handler as any)({ db, pre, ctx, body, query, params, raw, req, res });
       let result: any;
       if (auth === 'public' || auth === 'platform') result = await call(undefined as any);
       else {

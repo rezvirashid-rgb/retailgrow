@@ -163,12 +163,11 @@ export async function verifyApproval(ctx: Ctx, a: Approval, perm: Permission, st
 }
 export const approvers = (db: Uow, perm: string) => repo.pinHolders(db, perm);
 
-export async function me(ctx: Ctx, sid: string) {
-  const p = await loadPrincipal(ctx.tenantId, ctx.userId!, sid);
+export async function me(db: Uow, p: Principal) {
   return {
     user: { id: p.userId, name: p.name, email: p.info.email, totpEnabled: p.info.totpEnabled, hasPin: !!p.info.hasPin, mustChangePassword: p.mustChangePassword },
     tenant: { id: p.tenantId, name: p.info.tenantName, code: p.info.tenantCode, settings: p.info.settings }, plan: { code: p.info.planCode, status: p.info.subStatus, endsAt: p.info.endsAt, features: p.features },
-    permissions: Object.fromEntries(p.perms), roles: (await withTenant(ctx, (db) => repo.roleNames(db, p.userId))).map((r) => r.name),
+    permissions: Object.fromEntries(p.perms), roles: (await repo.roleNames(db, p.userId)).map((r) => r.name),
     stores: p.stores.map(({ pack, ...s }) => ({ ...s, country: { code: pack.code, name: pack.name, currency: pack.currency, taxName: pack.taxName, pricesIncludeTax: pack.pricesIncludeTax, tenders: pack.tenders, phonePrefix: pack.phonePrefix,
       taxId: pack.taxId, offlineSales: pack.offlineSales, fiscalYear: pack.fiscalYear, showLocalDate: pack.invoice.showLocalDate, buyerDetailsAbove: pack.buyerDetailsAbove, cashRounding: pack.cashRounding, taxCodes: pack.taxCodes } })),
     appName: env.APP_NAME,

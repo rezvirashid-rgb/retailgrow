@@ -77,7 +77,7 @@ const usRule = (jurisdiction: string, component: string, label: string, rate: st
 const unitedStates: CountryPackInput = {
   code: 'US', name: 'United States',
   currency: { code: 'USD', symbol: '$', decimals: 2, grouping: 'WESTERN', major: 'dollars', minor: 'cents' },
-  taxModel: 'STACKED', taxName: 'Sales tax', pricesIncludeTax: false, taxRounding: 'INVOICE',
+  taxModel: 'STACKED', taxName: 'Sales tax', pricesIncludeTax: false, inputTaxRecoverable: false, taxRounding: 'INVOICE',
   taxCodes: [
     { code: 'STANDARD', name: 'Taxable goods', isDefault: true }, { code: 'CLOTHING', name: 'Clothing and footwear' }, { code: 'NONTAXABLE', name: 'Not taxable', taxable: false },
   ],

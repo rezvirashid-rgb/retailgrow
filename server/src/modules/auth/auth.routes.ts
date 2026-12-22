@@ -1,5 +1,4 @@
 import type { Request, Response } from 'express';
-import { decodeJwt } from 'jose';
 import { z } from 'zod';
 import { isProd } from '../../config/env';
 import { ACCESS_TTL_SECONDS } from '../../middleware/auth';
@@ -30,7 +29,7 @@ route({ method: 'post', path: '/refresh', tag: 'Auth', summary: 'Rotate the refr
 route({ method: 'post', path: '/logout', tag: 'Auth', summary: 'End this session', auth: 'public', handler: async ({ req, res }) => { csrf(req); await svc.logout(req.cookies?.[COOKIE], (req as any).correlationId); res.clearCookie(COOKIE, cookieOpts); return null; } });
 route({ method: 'post', path: '/forgot-password', tag: 'Auth', summary: 'Email a reset link', auth: 'public', body: z.object({ email }), handler: async ({ body, req }) => { await svc.forgotPassword(body.email, (req as any).correlationId); return { sent: true }; } });
 route({ method: 'post', path: '/reset-password', tag: 'Auth', summary: 'Set a new password from a reset link', auth: 'public', body: z.object({ token: z.string().min(20).max(100), password }), handler: async ({ body, req }) => { await svc.resetPassword(body.token, body.password, (req as any).correlationId); return { reset: true }; } });
-route({ method: 'get', path: '/me', tag: 'Auth', summary: 'Current user, permissions and stores', auth: 'self', handler: ({ ctx, req }) => svc.me(ctx, String(decodeJwt(req.get('authorization')!.slice(7)).sid)) });
+route({ method: 'get', path: '/me', tag: 'Auth', summary: 'Current user, permissions and stores', auth: 'self', handler: ({ db, req }) => svc.me(db, (req as any).principal) });
 route({ method: 'post', path: '/change-password', tag: 'Auth', summary: 'Change own password', auth: 'self', body: z.object({ current: z.string().max(200), password }), handler: ({ db, body }) => svc.changePassword(db, body.current, body.password) });
 route({ method: 'post', path: '/mfa/start', tag: 'Auth', summary: 'Begin two-step sign-in setup', auth: 'self', handler: ({ db }) => svc.startMfa(db) });
 route({ method: 'post', path: '/mfa/confirm', tag: 'Auth', summary: 'Turn two-step sign-in on or off', auth: 'self', body: z.object({ code: z.string().regex(/^\d{6}$/), enable: z.boolean() }), handler: ({ db, body }) => svc.confirmMfa(db, body.code, body.enable) });

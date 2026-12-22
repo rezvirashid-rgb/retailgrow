@@ -1,0 +1,5 @@
+import type { Uow } from '../../shared/uow';
+export const systemAccounts = (db: Uow, entityId: number) => db.q<{ id: number; systemKey: string }>(`SELECT Id, SystemKey FROM dbo.Accounts WHERE TenantId = @tid AND LegalEntityId = @entityId AND SystemKey IS NOT NULL`, { entityId });
+export const accountsIn = (db: Uow, entityId: number, ids: number[]) => db.q<{ id: number; status: string }>(`SELECT Id, Status FROM dbo.Accounts WHERE TenantId = @tid AND LegalEntityId = @entityId AND Id IN (SELECT CAST(value AS BIGINT) FROM OPENJSON(@ids))`, { entityId, ids: JSON.stringify(ids) });
+export const lockedThrough = async (db: Uow, entityId: number) => (await db.one<{ d: string }>(`SELECT LockedThrough d FROM dbo.PeriodLocks WHERE TenantId = @tid AND LegalEntityId = @entityId`, { entityId }))?.d ?? null;
+export const entryLines = (db: Uow, entryId: number) => db.q(`SELECT l.*, a.Code, a.Name, a.SystemKey FROM dbo.JournalLines l JOIN dbo.Accounts a ON a.TenantId = l.TenantId AND a.Id = l.AccountId WHERE l.TenantId = @tid AND l.EntryId = @entryId ORDER BY l.Id`, { entryId });
