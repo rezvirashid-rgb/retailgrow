@@ -1,0 +1,24 @@
+import type { Uow } from '../../shared/uow';
+
+export const userByEmail = (db: Uow, email: string) => db.one(`SELECT u.*, t.Status TenantStatus FROM dbo.Users u JOIN dbo.Tenants t ON t.Id = u.TenantId WHERE u.Email = @email`, { email });
+export const recordFailure = (db: Uow, tenantId: number, userId: number) => db.exec(`UPDATE dbo.Users SET FailedAttempts = CASE WHEN FailedAttempts >= 4 THEN 0 ELSE FailedAttempts + 1 END,
+  LockedUntil = CASE WHEN FailedAttempts >= 4 THEN DATEADD(MINUTE, 15, SYSUTCDATETIME()) ELSE LockedUntil END WHERE TenantId = @t AND Id = @userId`, { t: tenantId, userId });
+export const recordSuccess = (db: Uow, userId: number, step: number | null) => db.exec(`UPDATE dbo.Users SET FailedAttempts = 0, LockedUntil = NULL, LastLoginAt = SYSUTCDATETIME(), TotpLastStep = COALESCE(@step, TotpLastStep) WHERE TenantId = @tid AND Id = @userId`, { userId, step });
+export const tokenByHash = (db: Uow, hash: string) => db.one(`SELECT r.*, u.Status UserStatus, t.Status TenantStatus, DATEDIFF(SECOND, r.UsedAt, SYSUTCDATETIME()) UsedAgo, CASE WHEN r.ExpiresAt < SYSUTCDATETIME() THEN 1 ELSE 0 END Expired
+  FROM dbo.RefreshTokens r JOIN dbo.Users u ON u.TenantId = r.TenantId AND u.Id = r.UserId JOIN dbo.Tenants t ON t.Id = r.TenantId WHERE r.TokenHash = @hash`, { hash });
+/** Marks a token used; returns 0 if another request got there first. */
+export const consumeToken = (db: Uow, tokenId: number) => db.exec(`UPDATE dbo.RefreshTokens SET UsedAt = SYSUTCDATETIME() WHERE TenantId = @tid AND Id = @tokenId AND UsedAt IS NULL`, { tokenId });
+export const revokeFamily = (db: Uow, tenantId: number, family: string) => db.exec(`UPDATE dbo.RefreshTokens SET RevokedAt = SYSUTCDATETIME() WHERE TenantId = @t AND FamilyId = @family AND RevokedAt IS NULL`, { t: tenantId, family });
+export const revokeAll = (db: Uow, userId: number) => db.exec(`UPDATE dbo.RefreshTokens SET RevokedAt = SYSUTCDATETIME() WHERE TenantId = @tid AND UserId = @userId AND RevokedAt IS NULL`, { userId });
+export const session = (db: Uow, userId: number, family: string) => db.one(`SELECT u.Id, u.Name, u.Email, u.Status, u.MustChangePassword, u.TotpEnabled, CASE WHEN u.PinHash IS NULL THEN 0 ELSE 1 END HasPin, t.Status TenantStatus, t.Name TenantName, t.Code TenantCode, t.SettingsJson,
+  s.Status SubStatus, s.EndsAt, p.Code PlanCode, p.FeaturesJson, (SELECT COUNT(*) FROM dbo.RefreshTokens r WHERE r.TenantId = @tid AND r.FamilyId = @family AND r.RevokedAt IS NOT NULL) Revoked
+  FROM dbo.Users u JOIN dbo.Tenants t ON t.Id = u.TenantId LEFT JOIN dbo.TenantSubscriptions s ON s.TenantId = t.Id LEFT JOIN dbo.SubscriptionPlans p ON p.Id = s.PlanId WHERE u.TenantId = @tid AND u.Id = @userId`, { userId, family });
+export const grants = (db: Uow, userId: number) => db.q<{ permission: string; storeId: number | null }>(`SELECT rp.Permission, ur.StoreId FROM dbo.UserRoles ur JOIN dbo.RolePermissions rp ON rp.TenantId = ur.TenantId AND rp.RoleId = ur.RoleId WHERE ur.TenantId = @tid AND ur.UserId = @userId`, { userId });
+export const roleNames = (db: Uow, userId: number) => db.q<{ name: string }>(`SELECT DISTINCT r.Name FROM dbo.UserRoles ur JOIN dbo.Roles r ON r.TenantId = ur.TenantId AND r.Id = ur.RoleId WHERE ur.TenantId = @tid AND ur.UserId = @userId`, { userId });
+export const activeStores = (db: Uow) => db.q(`SELECT s.Id, s.Code, s.Name, s.Timezone, s.LegalEntityId, s.DefaultWarehouseId, e.Name EntityName, e.CountryCode, e.CurrencyCode, p.PackJson FROM dbo.Stores s JOIN dbo.LegalEntities e ON e.TenantId = s.TenantId AND e.Id = s.LegalEntityId
+  JOIN dbo.CountryPacks p ON p.CountryCode = e.CountryCode AND p.Version = e.PackVersion WHERE s.TenantId = @tid AND s.Status = 'ACTIVE' ORDER BY s.Name`);
+export const resetByHash = (db: Uow, hash: string) => db.one(`SELECT * FROM dbo.PasswordResets WHERE TokenHash = @hash AND UsedAt IS NULL AND ExpiresAt > SYSUTCDATETIME()`, { hash });
+export const useReset = (db: Uow, resetId: number) => db.exec(`UPDATE dbo.PasswordResets SET UsedAt = SYSUTCDATETIME() WHERE TenantId = @tid AND Id = @resetId AND UsedAt IS NULL`, { resetId });
+export const pinFailure = (db: Uow, userId: number) => db.exec(`UPDATE dbo.Users SET PinFailedAttempts = CASE WHEN PinFailedAttempts >= 4 THEN 0 ELSE PinFailedAttempts + 1 END, PinLockedUntil = CASE WHEN PinFailedAttempts >= 4 THEN DATEADD(MINUTE, 5, SYSUTCDATETIME()) ELSE PinLockedUntil END WHERE TenantId = @tid AND Id = @userId`, { userId });
+export const pinHolders = (db: Uow, permission: string) => db.q(`SELECT DISTINCT u.Id, u.Name FROM dbo.Users u JOIN dbo.UserRoles ur ON ur.TenantId = u.TenantId AND ur.UserId = u.Id JOIN dbo.RolePermissions rp ON rp.TenantId = ur.TenantId AND rp.RoleId = ur.RoleId
+  WHERE u.TenantId = @tid AND u.Status = 'ACTIVE' AND u.PinHash IS NOT NULL AND rp.Permission = @permission ORDER BY u.Name`, { permission });
