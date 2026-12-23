@@ -2,17 +2,31 @@
 
 Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md).
 
-| Milestone | State |
-|---|---|
-| 0 Foundation | In progress: schema, tenant-safe DB wrapper and auth written; not yet wired into a running server or tested |
-| 1 Countries, tax, catalog, customers, stock | Tax/price engine and country packs done and tested; schema applied; API not started |
-| 2–8 | Not started |
+| Milestone | Server | Web app |
+|---|---|---|
+| 0 Foundation | Done | Design system, app shell, sign-in and password screens done |
+| 1 Countries, tax, catalog, customers, stock | Done | Not started |
+| 2 POS, orders, sales, returns, dashboard | Done | Dashboard done |
+| 3 Suppliers, purchasing, warehouses, transfers | Done | Not started |
+| 4 Accounting, expenses, tax, employees | Done | Not started |
+| 5 CRM, follow-ups, complaints, analytics | Done | Not started |
+| 6 Campaigns, loyalty, integrations, webhooks | Done | Not started |
+| 7 Offline POS, plans, super-admin, public API | Not started | Not started |
+| 8 Hardening, load, restore drill, docs | Not started | |
+
+A page appears in the menu (`client/src/app/nav.ts`) only once it exists.
+
+## Not verified yet
+- The Docker image, Compose file, CI workflow and the worker process have not been run.
+- Live payment and messaging providers were only tested against stand-ins. bKash, Nagad, SSLCommerz and Fonepay are recorded by hand.
 
 ## Findings that shape the code
 - The `mssql` pool does not reset sessions. Tenant context must be overwritten at the start of every unit of work (`server/src/shared/uow.ts`). Never query a pool directly.
 - `sp_set_session_context @read_only = 1` breaks pooled connections. Do not use it.
 - Row-Level Security, append-only ledger tables and DECIMAL(19,4) were verified together on SQL Server 2022.
 - SQL Server must start with trace flag 11042: `/opt/mssql/bin/sqlservr -T11042`.
+- The refresh cookie changes on every use, so the web app renews it under a lock shared by all tabs (`client/src/services/api.ts`).
 
-## Local services
-SQL Server 2022 in Docker on 1433, Redis on 6379. Settings: `server/.env.example`.
+## Run it locally
+SQL Server 2022 on 1433 and Redis on 6379, then copy `server/.env.example` to `server/.env` and fill it in.
+`npm run migrate`, `npm run seed` (demo business in Bangladesh, Nepal and the US; prints the logins), `npm run dev`.

@@ -19,6 +19,8 @@ export interface SaleOptions {
   channel?: 'POS' | 'ORDER' | 'OFFLINE' | 'API'; approvedBy?: { id: number; name: string } | null;
   /** Fulfilling an order: stock is already reserved, prices and offers are already agreed, deposits already taken. */
   order?: Row; offers?: Offer[];
+  /** Only for demo data: sell as of an earlier moment. No route passes this. */
+  at?: Date;
   /** A sale that already happened on a till without a connection. */
   offline?: { number: string; fiscalYear: string; soldAt: Date; total: string; cashier?: { id: number; name: string } };
 }
@@ -44,7 +46,7 @@ export function settle(pack: CountryPack, payments: PaymentInput[], due: Decimal
 
 /** The single way a sale is made: POS, order fulfilment, offline sync and the public API all end here, in one transaction. */
 export async function createSale(db: Uow, storeId: number, i: CheckoutInput, o: SaleOptions = {}): Promise<Row> {
-  const channel = o.channel ?? 'POS', committed = !!(o.order || o.offline), at = o.offline?.soldAt ?? new Date();
+  const channel = o.channel ?? 'POS', committed = !!(o.order || o.offline), at = o.offline?.soldAt ?? o.at ?? new Date();
   if (channel === 'POS') requirePerm(db.ctx, 'pos.sell', storeId);
   const settings = await getSettings(db);
   const terminal = i.terminalId ? await terminalOf(db, i.terminalId, storeId) : null;

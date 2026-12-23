@@ -147,7 +147,7 @@ Each ends with passing tests and a commit. A milestone does not start until the 
 
 **Additions beyond the PDF,** after the core gates: Ctrl-K command palette, reorder suggestions from sales velocity and supplier lead time, RFM customer scoring, frequently-bought-together at POS, barcode label printing, end-of-day Z report. No AI features, per the PDF's own warning.
 
-**UI:** follows the mockup (navy sidebar, blue accent, tinted metric cards). Every screen gets loading, empty, error and retry states; POS is fully keyboard-driven.
+**UI:** its own brand and design system instead of the mockup's navy and blue; see [DESIGN.md](DESIGN.md). Every screen gets loading, empty, error and retry states; POS is fully keyboard-driven.
 
 ## Not included, or not provable here
 
