@@ -6,6 +6,7 @@
     "shared",
     "server",
     "client",
+    "storefront",
     "e2e"
   ],
   "engines": {
@@ -13,7 +14,7 @@
   },
   "scripts": {
     "dev": "npm run dev -w server & npm run dev -w client",
-    "build": "npm run build -w client && npm run build -w server",
+    "build": "npm run build -w client && npm run build -w server && npm run build -w storefront",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test -w shared && npm run test -w server",
     "e2e": "npm run test -w e2e --",

@@ -1,0 +1,1 @@
+{ "extends": "../tsconfig.base.json", "compilerOptions": { "lib": ["ES2024","DOM","DOM.Iterable"], "jsx": "react-jsx", "types": ["vite/client","node"], "rootDirs": [".", "./.react-router/types"] }, "include": ["app", ".react-router/types/**/*"] }

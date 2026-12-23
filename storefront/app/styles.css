@@ -1,0 +1,36 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/hanken-grotesk/wght.css';
+@import '@fontsource-variable/bricolage-grotesque/opsz.css';
+@import '@fontsource-variable/noto-sans-bengali/wght.css';
+@import '@fontsource-variable/noto-sans-devanagari/wght.css';
+
+@theme {
+  --font-sans: 'Hanken Grotesk Variable', 'Noto Sans Bengali Variable', 'Noto Sans Devanagari Variable', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Noto Sans Bengali Variable', system-ui, sans-serif;
+  --color-ink: #131e1f; --color-soft: #4c5a5b; --color-faint: #627072; --color-line: #e2e9ea; --color-mist: #eff4f4; --color-paper: #ffffff;
+  --color-good: #14662a; --color-bad: #a82424; --color-bad-soft: #fdeaea;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@theme inline { --color-brand: var(--brand); --color-on-brand: var(--on-brand); --color-accent: var(--accent); --color-on-accent: var(--on-accent); }
+@layer base {
+  :root { --brand: #005f60; --on-brand: #fff; --accent: #c56001; --on-accent: #fff; color-scheme: light; }
+  body { @apply bg-paper text-ink font-sans text-[0.9375rem] leading-6 antialiased; }
+  h1, h2, h3 { @apply font-display; text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  input, select, textarea { font-size: 1rem; }
+}
+/* A utility, so that the two button styles below can build on it. */
+@utility btn { @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-6 font-semibold transition-[filter,background-color] disabled:cursor-not-allowed disabled:opacity-50; }
+@layer components {
+  .wrap { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
+  .btn-brand { @apply btn bg-brand text-on-brand hover:brightness-115; }
+  .btn-line { @apply btn border border-ink/20 bg-paper hover:bg-mist; }
+  .field { @apply block w-full rounded-xl border border-ink/20 bg-paper px-3.5 py-2.5 placeholder:text-faint; }
+  .label { @apply mb-1 block text-sm font-medium; }
+  .chip { @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm hover:border-ink/40 aria-[current=true]:border-ink aria-[current=true]:bg-ink aria-[current=true]:text-paper; }
+  .note { @apply rounded-xl bg-mist px-4 py-3 text-sm; }
+  .alarm { @apply rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad; }
+  /* A doorway: the shape each room of the shop is entered through. */
+  .door { border-radius: 999px 999px 0.75rem 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; scroll-behavior: auto !important; } }
