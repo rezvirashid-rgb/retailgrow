@@ -31,14 +31,15 @@ export function createApp() {
     const ready = database === 'ok' && !state.draining;
     r.status(ready ? 200 : 503).json({ status: ready ? 'ok' : 'unavailable', database, queue, draining: state.draining });
   });
-  // Internal: keep /metrics off the public load balancer.
-  app.get('/metrics', async (_q, r) => { const p = await poolStats(); r.type('text/plain').send(metrics.render({ db_pool_size: p.size, db_pool_borrowed: p.borrowed, db_pool_pending: p.pending, db_pool_max: p.max })); });
+  // For the monitoring system only. Without a token set, production does not answer at all.
+  app.get('/metrics', async (q, r) => { if (env.METRICS_TOKEN ? q.headers.authorization !== `Bearer ${env.METRICS_TOKEN}` : isProd) return void r.status(404).end(); const p = await poolStats(); r.type('text/plain').send(metrics.render({ db_pool_size: p.size, db_pool_borrowed: p.borrowed, db_pool_pending: p.pending, db_pool_max: p.max })); });
 
   app.use('/api', (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); res.on('finish', () => logger.info({ correlationId: (req as any).correlationId, method: req.method, path: req.originalUrl.split('?')[0], status: res.statusCode, tenantId: (req as any).ctx?.tenantId, userId: (req as any).ctx?.userId }, 'request')); next(); });
   app.use('/api/v1/hooks', express.raw({ type: '*/*', limit: '512kb' }));
   app.use(express.json({ limit: '2mb' }));
   app.use(cookieParser());
-  app.use('/api', limiter('api', 1200, 60, 'user'));
+  // One limit for each signed-in person, and a wider one for each address that made-up tokens cannot get around.
+  app.use('/api', limiter('address', 12_000, 60), limiter('api', 1200, 60, 'user'));
   app.get('/api/v1/openapi.json', (_q, r) => void r.json(openapi()));
   for (const [path, router] of modules) app.use(`/api/v1${path}`, router);
   app.use('/api', notFoundHandler);

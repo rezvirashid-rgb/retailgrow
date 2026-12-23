@@ -18,7 +18,8 @@ export function correlation(req: Request, res: Response, next: NextFunction) {
 }
 let starting = true;
 /** Counters live in Redis so limits hold across processes. If Redis is down, requests are allowed rather than blocked. */
-export const limiter = (name: string, max: number, windowSec: number, by: 'ip' | 'user' = 'ip') => rateLimit({
+export const limiter = (name: string, max: number, windowSec: number, by: 'ip' | 'user' = 'ip', /** Count only refusals, so a busy shop behind one address is never locked out. */ failuresOnly = false) => rateLimit({
+  skipSuccessfulRequests: failuresOnly,
   windowMs: windowSec * 1000, limit: env.NODE_ENV === 'test' ? Number(process.env[`TEST_LIMIT_${name.toUpperCase()}`] ?? 1e6) : max, standardHeaders: 'draft-7', legacyHeaders: false, passOnStoreError: true,
   keyGenerator: (req) => (by === 'user' && req.get('authorization') ? req.get('authorization')!.slice(-43) : ipKeyGenerator(req.ip ?? '')),
   store: env.NODE_ENV === 'test' ? undefined : (new RedisStore({ prefix: `rl:${name}:`, sendCommand: async (...a: string[]) => (starting ? await redisReady().finally(() => { starting = false; }) : redis()).call(a[0], ...a.slice(1)) as any }) as unknown as Store),

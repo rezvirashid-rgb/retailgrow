@@ -18,7 +18,8 @@
     "test": "npm run test -w shared && npm run test -w server",
     "e2e": "npm run test -w e2e --",
     "migrate": "npm run migrate -w server",
-    "seed": "npm run seed -w server"
+    "seed": "npm run seed -w server",
+    "admin": "npm run admin -w server --"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

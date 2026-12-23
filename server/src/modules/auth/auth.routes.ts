@@ -20,7 +20,7 @@ const respond = (res: Response, t: { refresh: string; access: string }) => {
 /** Cookie-authenticated calls need a header that a cross-site form cannot send. */
 const csrf = (req: Request) => { if (req.get('x-requested-with') !== 'retailflow') throw forbidden('Missing request header', 'CSRF'); };
 
-router.use(['/login', '/forgot-password', '/reset-password'], limiter('login', 20, 900));
+router.use(['/login', '/reset-password'], limiter('login', 20, 900, 'ip', true)); router.use('/forgot-password', limiter('forgot', 20, 900));
 route({ method: 'post', path: '/login', tag: 'Auth', summary: 'Sign in', auth: 'public', body: z.object({ email, password: z.string().min(1, 'Required').max(200), code: z.string().regex(/^\d{6}$/).nullish() }),
   handler: async ({ body, req, res }) => respond(res, await svc.login(body, meta(req))) });
 route({ method: 'post', path: '/refresh', tag: 'Auth', summary: 'Rotate the refresh cookie', auth: 'public', handler: async ({ req, res }) => {

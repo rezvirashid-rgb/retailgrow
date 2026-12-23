@@ -22,6 +22,7 @@ const schema = z.object({
   STORAGE_DIR: z.string().default('./storage'),
   SMTP_URL: z.string().optional().transform((v) => v || undefined),
   TRUST_PROXY: z.coerce.number().default(0),
+  METRICS_TOKEN: z.string().optional().transform((v) => v || undefined),
   LOG_LEVEL: z.string().default('info'),
 });
 const parsed = schema.safeParse(process.env);

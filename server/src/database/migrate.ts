@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import sql from 'mssql';
 import { PERMISSIONS, countryPacks } from '@rf/shared';
 import { env } from '../config/env';
@@ -74,7 +74,4 @@ export async function migrate(log: (m: string) => void = console.log): Promise<v
   try {
     await platform.query(`INSERT dbo.RolePermissions (TenantId, RoleId, Permission) SELECT r.TenantId, r.Id, p.Code FROM dbo.Roles r CROSS JOIN dbo.Permissions p WHERE r.IsSystem = 1 AND NOT EXISTS (SELECT 1 FROM dbo.RolePermissions x WHERE x.TenantId = r.TenantId AND x.RoleId = r.Id AND x.Permission = p.Code)`);
   } finally { await platform.close(); }
-}
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  migrate().then(() => process.exit(0), (e) => { console.error(e.message ?? e); process.exit(1); });
 }

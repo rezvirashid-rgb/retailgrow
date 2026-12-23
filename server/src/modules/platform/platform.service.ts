@@ -22,6 +22,11 @@ export async function login(email: string, password: string, ip: string | null, 
   if (!ok) throw bad();
   return { accessToken: await signAccess({ sub: String(a.id), sid: 'platform', name: a.name } as any, 'platform'), name: a.name };
 }
+/** Adds a platform admin, or gives an existing one a new password. Only from the command line. */
+export async function createAdmin(email: string, name: string, password: string) {
+  if (password.length < 12) throw rule('WEAK_PASSWORD', 'Use at least 12 characters');
+  const hash = await hashPassword(password); await withPlatform(platformCtx(null, 'Command line', 'cli', null), (db) => repo.upsertAdmin(db, email, name, hash));
+}
 export interface ProvisionInput {
   code: string; name: string; planCode: string; trialDays?: number;
   admin: { name: string; email: string; password: string; mustChange?: boolean };
