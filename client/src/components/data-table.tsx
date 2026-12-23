@@ -4,7 +4,7 @@ import type { Meta } from '@/services/api';
 import { cx } from '@/utils/cx';
 import { Empty, Failed, IconButton, Skeleton } from './ui';
 
-export interface Column<T> { key: string; header: string; cell: (row: T) => ReactNode; align?: 'right'; /** Server sort key. */ sort?: string; className?: string }
+export interface Column<T> { key: string; header: ReactNode; cell: (row: T) => ReactNode; align?: 'right'; /** Server sort key. */ sort?: string; className?: string }
 interface Props<T> { label: string; columns: Column<T>[]; rows: T[] | undefined; rowKey: (row: T) => string | number; loading?: boolean; error?: unknown; onRetry?: () => void; onOpen?: (row: T) => void; empty?: ReactNode; sort?: { key: string; dir: 'asc' | 'desc' }; onSort?: (key: string, dir: 'asc' | 'desc') => void; meta?: Meta | null; onPage?: (page: number) => void }
 export function DataTable<T>({ label, columns, rows, rowKey, loading, error, onRetry, onOpen, empty, sort, onSort, meta, onPage }: Props<T>) {
   if (error && !rows) return <Failed error={error} onRetry={onRetry} />;

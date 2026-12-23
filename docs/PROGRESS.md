@@ -6,7 +6,7 @@ Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md).
 |---|---|---|
 | 0 Foundation | Done | Design system, app shell, sign-in and password screens done |
 | 1 Countries, tax, catalog, customers, stock | Done | Not started |
-| 2 POS, orders, sales, returns, dashboard | Done | Dashboard, POS, sales, orders, returns and shifts done |
+| 2 POS, orders, sales, returns, dashboard | Done | Dashboard, POS, sales, orders, returns, shifts and catalog done |
 | 3 Suppliers, purchasing, warehouses, transfers | Done | Not started |
 | 4 Accounting, expenses, tax, employees | Done | Not started |
 | 5 CRM, follow-ups, complaints, analytics | Done | Not started |

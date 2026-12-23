@@ -71,7 +71,7 @@ export async function product(db: Uow, id: number, storeId: number | null) {
   const p = await db.get('Products', id, 'Product');
   const variants = await repo.variants(db, id, storeId);
   if (!can(db.ctx, 'pricing.cost')) for (const v of variants) delete v.avgCost;
-  return { ...p, imageUrl: fileUrl(db.ctx.tenantId, p.imageFileId), taxCodes: await repo.productTaxCodes(db, id), variants };
+  return { ...p, imageUrl: fileUrl(db.ctx.tenantId, p.imageFileId), taxCodes: await repo.productTaxCodes(db, id), prices: await repo.currentPrices(db, id), variants };
 }
 export async function listProducts(db: Uow, q: any) { const r = await repo.products(db, q); r.rows.forEach((p) => { p.imageUrl = fileUrl(db.ctx.tenantId, p.imageFileId); }); return r; }
 
@@ -97,6 +97,7 @@ export async function setPrices(db: Uow, i: { priceListId: number; prices: { var
   await db.audit('PRICES_CHANGED', 'PriceLists', i.priceListId, { after: { prices: i.prices, from, to, lowMargin: low.length ? low : undefined } });
   return { updated: i.prices.length };
 }
+export async function variantPrices(db: Uow, q: any) { const r = await repo.variantPrices(db, q); if (!can(db.ctx, 'pricing.cost')) r.rows.forEach((v) => delete v.avgCost); return r; }
 export async function createPriceList(db: Uow, i: { name: string; storeId: number }) {
   const s = await db.get('Stores', i.storeId, 'Store'), e = await db.get('LegalEntities', s.legalEntityId);
   const id = await db.insert('PriceLists', { LegalEntityId: e.id, StoreId: s.id, Name: i.name, CurrencyCode: e.currencyCode });

@@ -14,6 +14,8 @@ export const router = createBrowserRouter([
     { path: 'returns', lazy: async () => ({ Component: (await import('@/features/sales/Returns')).ReturnsList }) }, { path: 'returns/:id', lazy: async () => ({ Component: (await import('@/features/sales/Returns')).ReturnDetail }) },
     { path: 'orders', lazy: async () => ({ Component: (await import('@/features/sales/Orders')).OrdersList }) }, { path: 'orders/:id', lazy: async () => ({ Component: (await import('@/features/sales/Orders')).OrderDetail }) },
     { path: 'shifts', lazy: async () => ({ Component: (await import('@/features/sales/Shifts')).ShiftsList }) }, { path: 'shifts/:id', lazy: async () => ({ Component: (await import('@/features/sales/Shifts')).ShiftDetail }) },
+    { path: 'products', lazy: async () => ({ Component: (await import('@/features/catalog/Products')).ProductsList }) }, { path: 'products/new', lazy: async () => ({ Component: (await import('@/features/catalog/Product')).ProductEdit }) }, { path: 'products/:id', lazy: async () => ({ Component: (await import('@/features/catalog/Product')).ProductDetail }) }, { path: 'products/:id/edit', lazy: async () => ({ Component: (await import('@/features/catalog/Product')).ProductEdit }) },
+    { path: 'categories', lazy: async () => ({ Component: (await import('@/features/catalog/Organise')).Organise }) }, { path: 'prices', lazy: async () => ({ Component: (await import('@/features/catalog/Prices')).Prices }) }, { path: 'labels', lazy: async () => ({ Component: (await import('@/features/catalog/Labels')).Labels }) }, { path: 'coupons', lazy: async () => ({ Component: (await import('@/features/catalog/Coupons')).Coupons }) },
     { path: '*', element: <Missing /> },
   ] },
 ]);
