@@ -26,7 +26,7 @@ export async function price(db: Uow, storeId: number, r: CartRequest, o: PriceOp
   const at = o.at ?? new Date(), ctx = await storeContext(db, storeId, at), { pack, store } = ctx;
   const customer = r.customerId ? await db.get('Customers', r.customerId, 'Customer') : null;
   if (customer?.status === 'BLOCKED' && !o.committed) throw rule('CUSTOMER_BLOCKED', `${customer.name} is blocked`);
-  const found = new Map((await sellable(db, storeId, { ids: [...new Set(r.items.map((i) => i.variantId))], limit: 1000 })).map((v) => [v.variantId, v]));
+  const found = new Map((await sellable(db, storeId, { ids: [...new Set(r.items.map((i) => i.variantId))], limit: 1000, at: o.at })).map((v) => [v.variantId, v]));
   const rows = r.items.map((i) => {
     const v = found.get(i.variantId);
     if (!v) throw notFound('Product');

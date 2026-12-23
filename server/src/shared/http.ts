@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { z, type ZodType } from 'zod';
 import type { Permission } from '@rf/shared';
-import { requireFeature, requirePlatform, requireUser } from '../middleware/auth';
+import { requireFeature, requireKey, requirePlatform, requireUser } from '../middleware/auth';
 import { can, type Ctx } from './context';
 import { badRequest, forbidden } from './errors';
 import { once } from './idempotency.repo';
@@ -27,7 +27,7 @@ export interface Handler<B, Q> { db: Uow; /** Result of `before`. */ pre: any; c
 export interface RouteDef<B extends ZodType | undefined = undefined, Q extends ZodType | undefined = undefined> {
   method: 'get' | 'post' | 'patch' | 'put' | 'delete'; path: string; tag: string; summary: string;
   /** Any one of these permissions. Omit only for `auth: 'self'` routes. */
-  perm?: Permission | Permission[]; auth?: 'user' | 'self' | 'public' | 'platform'; feature?: string;
+  perm?: Permission | Permission[]; auth?: 'user' | 'self' | 'public' | 'platform' | /** An API key of another system. */ 'key'; feature?: string;
   body?: B; query?: Q; list?: boolean;
   /** 'required' = the client must send Idempotency-Key. All other writes honour the header if present. */
   idempotency?: 'required'; status?: number;
@@ -59,9 +59,9 @@ export function defineRoutes(prefix: string) {
   const router = Router();
   const route = <B extends ZodType | undefined = undefined, Q extends ZodType | undefined = undefined>(def: RouteDef<B, Q>): void => {
     const auth = def.auth ?? 'user';
-    if (auth === 'user' && !def.perm) throw new Error(`${def.method} ${prefix}${def.path} needs a permission`);
+    if ((auth === 'user' || auth === 'key') && !def.perm) throw new Error(`${def.method} ${prefix}${def.path} needs a permission`);
     registry.push({ ...(def as any), full: `/api/v1${prefix}${def.path}` });
-    const guards = auth === 'public' ? [] : auth === 'platform' ? [requirePlatform] : [requireUser];
+    const guards = auth === 'public' ? [] : auth === 'platform' ? [requirePlatform] : auth === 'key' ? [requireKey] : [requireUser];
     router[def.method](def.path, ...guards, async (req: Request, res: Response) => {
       const ctx = (req as any).ctx as Ctx;
       if (def.perm && !([] as Permission[]).concat(def.perm).some((p) => can(ctx, p))) throw forbidden();
@@ -84,7 +84,7 @@ export function defineRoutes(prefix: string) {
         result = await withTenant(ctx, async (db) => {
           if (csv) await db.audit('EXPORT', def.tag, null, { after: { path: req.path, query: { ...query } } });
           if (def.method === 'get' || !idem) return call(db);
-          const o = await once(db, `${ctx.userId ?? 'key'}:${def.method}:${prefix}${def.path}:${Object.values(raw).join(',')}`.slice(0, 120), idem, body, () => call(db));
+          const o = await once(db, `${ctx.userId ?? `key${ctx.keyId}`}:${def.method}:${prefix}${def.path}:${Object.values(raw).join(',')}`.slice(0, 120), idem, body, () => call(db));
           if (o.replayed) res.setHeader('Idempotent-Replay', 'true');
           return o.result;
         });

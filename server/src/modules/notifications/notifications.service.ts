@@ -30,4 +30,5 @@ event('transfer.dispatched', 'StockTransfers', 'transferId', 'stock.transfer', '
 event('transfer.discrepancy', 'StockTransfers', 'transferId', 'stock.approve', 'STOCK', (d) => `Transfer ${d.number} arrived with goods missing or damaged`, '/transfers');
 event('count.review', 'StockCounts', 'countId', 'stock.approve', 'APPROVAL', (d) => `Stock count ${d.number} is ready for review`, '/stock-counts', (d) => d.status === 'REVIEW');
 event('shift.closed', 'Shifts', 'shiftId', 'shifts.manage', 'CASH', (d) => `${d.userName}'s shift closed with a cash difference of ${Number(d.variance)}`, '/shifts', (d) => Number(d.variance) !== 0);
+on('sale.exception', (ctx, p) => withTenant(ctx, (db) => notifyHolders(db, 'shifts.manage', p.storeId, { type: 'SYSTEM', title: p.types.includes('REJECTED') ? `Offline sale ${p.number} could not be recorded` : `Offline sale ${p.number} needs a look`, link: '/offline-sales', key: `sale.exception:${p.ref}:${p.types.join()}` })));
 event('order.created', 'Orders', 'orderId', 'orders.write', 'ORDER', (d) => `New order ${d.number}`, '/orders', (d) => d.channel !== 'STORE');

@@ -79,6 +79,7 @@ export async function act(db: Uow, id: number, i: { action: 'pack' | 'ship' | 'c
   }
   return { id, status: (await db.get('Orders', id)).status, sale };
 }
+export const lines = repo.orderLines;
 export async function detail(db: Uow, id: number) {
   const o = await db.get('Orders', id, 'Order'); requirePerm(db.ctx, 'orders.read', o.storeId);
   return { ...o, customer: o.customerId ? await db.find('Customers', o.customerId).then((c) => ({ id: c!.id, name: c!.name, phone: c!.phone })) : null, lines: await repo.orderLines(db, id), payments: await repo.orderPayments(db, id), history: await repo.history(db, 'Orders', id) };

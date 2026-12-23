@@ -5,6 +5,7 @@ import { AppError, conflict, notFound, rule, unauthenticated } from '../../share
 import { withPlatform, type Uow } from '../../shared/uow';
 import { countryPackSchema, type CountryPackInput } from '@rf/shared';
 import { userByEmail } from '../auth/auth.repo';
+import { forgetPrincipals } from '../auth/auth.service';
 import * as countries from '../countries/countries.repo';
 import { createEntity, createStore, seedRoles } from '../settings/settings.service';
 import * as settingsRepo from '../settings/settings.repo';
@@ -64,9 +65,9 @@ export async function setSubscription(ctx: Ctx, tenantId: number, i: { planCode:
     const plan = await repo.plan(root, i.planCode); if (!plan) throw notFound('Plan');
     const db = scoped(root, tenantId);
     await repo.subscribe(db, tenantId, plan.id, i.status, i.endsAt ? new Date(i.endsAt) : null);
-    await db.audit('SUBSCRIPTION_CHANGED', 'Tenants', tenantId, { after: i });
+    await db.audit('SUBSCRIPTION_CHANGED', 'Tenants', tenantId, { after: i }); root.afterCommit.push(() => forgetPrincipals(tenantId));
   });
 }
 export async function setTenantStatus(ctx: Ctx, tenantId: number, status: string) {
-  return withPlatform(ctx, async (root) => { if (!await repo.setTenantStatus(root, tenantId, status)) throw notFound('Tenant'); await scoped(root, tenantId).audit('TENANT_STATUS', 'Tenants', tenantId, { after: { status } }); });
+  return withPlatform(ctx, async (root) => { if (!await repo.setTenantStatus(root, tenantId, status)) throw notFound('Tenant'); await scoped(root, tenantId).audit('TENANT_STATUS', 'Tenants', tenantId, { after: { status } }); root.afterCommit.push(() => forgetPrincipals(tenantId)); });
 }

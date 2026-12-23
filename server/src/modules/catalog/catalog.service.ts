@@ -113,6 +113,7 @@ export async function together(db: Uow, storeId: number, ids: number[]) {
   const found = await repo.boughtTogether(db, ids, storeId);
   return found.length ? (await repo.sellable(db, storeId, { ids: found.map((f) => f.variantId) })).filter((v) => v.price !== null && v.status === 'ACTIVE').map(sellableView(db)) : [];
 }
+export const codeLookup = async (db: Uow, storeId: number, code: string) => (await repo.sellable(db, storeId, { code, limit: 5 })).map(sellableView(db));
 export const catalogPage = async (db: Uow, storeId: number, after: number) => (await repo.sellable(db, storeId, { all: true, after: after || undefined, limit: 1000 })).map(sellableView(db));
 
 /** CSV columns: title, category, brand, sku, barcode, option1, option2, unit, hsCode, taxCode, price. Rows with the same title become variants of one product. */

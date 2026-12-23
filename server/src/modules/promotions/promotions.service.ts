@@ -35,6 +35,13 @@ function reason(c: Row, o: { storeId: number; currency: string; customerId: numb
   if (c.perCustomerCap !== null && c.customerUses >= c.perCustomerCap) return 'was already used by this customer';
   return null;
 }
+const asOffer = (c: Row): Offer => ({ id: c.id, code: c.code, name: c.name, type: c.type, value: c.value, minBasket: c.minBasket, maxDiscount: c.maxDiscount, scope: c.scope, scopeIds: c.scopeIds, stackable: c.stackable });
+export const offlineOffers = async (db: Uow, storeId: number, currency: string) => (await repo.forOffline(db, storeId, currency)).map((c) => ({ ...asOffer(c), isAutomatic: !!c.isAutomatic, startsAt: c.startsAt as Date, endsAt: c.endsAt as Date | null }));
+/** Offers a till already gave. They count as given, on the terms we have on file; `doubtful` lists those that should not have applied. */
+export async function offersGiven(db: Uow, ids: number[], o: { storeId: number; currency: string; customerId: number | null; at: Date }): Promise<{ offers: Offer[]; doubtful: { code: string; reason: string }[] }> {
+  const found = ids.length ? await repo.byIds(db, ids, o.customerId) : [];
+  return { offers: found.map(asOffer), doubtful: [...found.flatMap((c) => { const why = reason(c, o); return why ? [{ code: c.code as string, reason: why }] : []; }), ...ids.filter((x) => !found.some((c) => c.id === x)).map((x) => ({ code: `#${x}`, reason: 'does not exist' }))] };
+}
 /** Offers for a cart. A code the cashier typed must work or explain why; automatic offers that do not apply are skipped. */
 export async function offersFor(db: Uow, o: { codes: string[]; storeId: number; currency: string; customerId: number | null; at: Date; lenient?: boolean }): Promise<{ offers: Offer[]; rejected: { code: string; reason: string }[] }> {
   const codes = [...new Set(o.codes.map((c) => c.trim().toUpperCase()).filter(Boolean))];
@@ -43,7 +50,7 @@ export async function offersFor(db: Uow, o: { codes: string[]; storeId: number; 
   for (const c of found) {
     const why = reason(c, o);
     if (why) { if (codes.includes(c.code)) rejected.push({ code: c.code, reason: why }); continue; }
-    offers.push({ id: c.id, code: c.code, name: c.name, type: c.type, value: c.value, minBasket: c.minBasket, maxDiscount: c.maxDiscount, scope: c.scope, scopeIds: c.scopeIds, stackable: c.stackable });
+    offers.push(asOffer(c));
   }
   if (rejected.length && !o.lenient) throw rule('COUPON_REJECTED', `Coupon ${rejected[0].code} ${rejected[0].reason}`, rejected);
   return { offers, rejected };

@@ -12,6 +12,8 @@ export interface Ctx {
   features: string[];
   correlationId: string;
   ip: string | null;
+  /** Set when the caller is another system. */
+  keyId?: number;
 }
 export const systemCtx = (tenantId: number, correlationId = `job-${Date.now().toString(36)}`): Ctx => ({
   tenantId, actorType: 'SYSTEM', userId: null, userName: 'System', perms: new Map(), storeId: null, features: [], correlationId, ip: null,

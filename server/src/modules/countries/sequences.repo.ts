@@ -16,3 +16,4 @@ export async function claimOffline(db: Uow, entityId: number, series: string, fy
     WHERE NOT EXISTS (SELECT 1 FROM dbo.InvoiceSequences WITH (UPDLOCK, HOLDLOCK) WHERE TenantId = @tid AND LegalEntityId = @entityId AND DocType = @docType AND Series = @series AND FiscalYear = @fy)`, p);
   return (await db.one<{ n: number }>(`UPDATE dbo.InvoiceSequences SET NextNo = CASE WHEN NextNo <= @seq THEN @seq + 1 ELSE NextNo END OUTPUT deleted.NextNo n WHERE TenantId = @tid AND LegalEntityId = @entityId AND DocType = @docType AND Series = @series AND FiscalYear = @fy`, p))!.n;
 }
+export const nextOf = async (db: Uow, entityId: number, docType: string, series: string, fy: string) => (await db.one<{ n: number }>(`SELECT NextNo n FROM dbo.InvoiceSequences WHERE TenantId = @tid AND LegalEntityId = @entityId AND DocType = @docType AND Series = @series AND FiscalYear = @fy`, { entityId, docType, series, fy }))?.n ?? 1;

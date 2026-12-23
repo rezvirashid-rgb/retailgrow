@@ -4,6 +4,7 @@ import { notFound } from '../../shared/errors';
 import { amount, day, defineRoutes, id, optText, quantity, text } from '../../shared/http';
 import { approval } from '../auth/auth.routes';
 import { verifyApproval } from '../auth/auth.service';
+import * as offline from './offline.service';
 import * as orders from './orders.service';
 import { price, quoteView } from './pricing.service';
 import * as returns from './returns.service';
@@ -50,3 +51,14 @@ route({ method: 'post', path: '/shifts/:id/close', tag: 'Shifts', summary: 'Coun
 route({ method: 'get', path: '/held-carts', tag: 'POS', summary: 'Carts on hold in this store', perm: 'pos.sell', handler: ({ db, ctx }) => { requirePerm(ctx, 'pos.sell', storeOf(ctx)); return repo.held(db, storeOf(ctx)); } });
 route({ method: 'post', path: '/held-carts', tag: 'POS', summary: 'Put a cart on hold', perm: 'pos.sell', status: 201, body: z.object({ label: text(80), cart: z.record(z.string(), z.unknown()).refine((c) => JSON.stringify(c).length < 100_000, 'Cart is too large') }), handler: async ({ db, ctx, body }) => { requirePerm(ctx, 'pos.sell', storeOf(ctx)); return { id: await db.insert('HeldCarts', { StoreId: storeOf(ctx), Label: body.label, CartJson: JSON.stringify(body.cart), UserId: ctx.userId, UserName: ctx.userName }) }; } });
 route({ method: 'delete', path: '/held-carts/:id', tag: 'POS', summary: 'Remove a cart from hold (also when resuming it)', perm: 'pos.sell', handler: async ({ db, ctx, params }) => { requirePerm(ctx, 'pos.sell', storeOf(ctx)); if (!await repo.dropHeld(db, params.id, storeOf(ctx))) throw notFound('Held cart'); } });
+
+// Selling without a connection
+route({ method: 'post', path: '/pos/offline', tag: 'POS', summary: 'Get what a till needs to sell offline, and claim its invoice series for this device', perm: 'pos.sell', body: z.object({ terminalId: id, deviceId: z.string().regex(/^[\w-]{16,64}$/), takeOver: z.boolean().optional() }), handler: ({ db, ctx, body }) => offline.prepare(db, storeOf(ctx), body) });
+const offlineSale = z.object({ clientRef: z.string().regex(/^[\w-]{16,64}$/), terminalId: id, number: text(40), seq: z.number().int().min(1).max(1e9), generation: z.number().int().min(1).max(9999), soldAt: z.iso.datetime(), total: amount, cashierId: id, offerIds: z.array(id).max(20).default([]), payments, note: optText(500),
+  items: z.array(z.object({ variantId: id, quantity, unitPrice: amount, discount })).min(1).max(300), customerId: id.nullish(), orderDiscount: discount, buyer: cart.shape.buyer });
+// The work happens in `before`, because a sale that cannot be booked is rolled back and then kept in a second transaction.
+route({ method: 'post', path: '/pos/offline/sales', tag: 'POS', summary: 'Send a sale that was made offline. Safe to repeat.', perm: 'pos.sell', body: offlineSale, before: ({ ctx, body }) => offline.sync(ctx, body), handler: async ({ pre }) => pre });
+route({ method: 'get', path: '/sync-exceptions', tag: 'Sales', summary: 'Offline sales that need a manager', perm: 'shifts.manage', list: true, query: z.object({ status: z.enum(['OPEN', 'RESOLVED']).optional(), type: z.string().max(20).optional(), storeId: id.optional() }), handler: ({ db, query }) => repo.syncExceptions(db, query, db.inStores('x.StoreId', 'shifts.manage')) });
+route({ method: 'get', path: '/sync-exceptions/:id', tag: 'Sales', summary: 'One exception, with the sale as the till sent it', perm: 'shifts.manage', handler: ({ db, params }) => offline.exception(db, params.id) });
+route({ method: 'post', path: '/sync-exceptions/:id/resolve', tag: 'Sales', summary: 'Mark an exception as dealt with', perm: 'shifts.manage', body: z.object({ note: text(500) }), handler: ({ db, params, body }) => offline.resolve(db, params.id, body.note) });
+route({ method: 'post', path: '/sync-exceptions/:id/retry', tag: 'Sales', summary: 'Try again to record a held sale', perm: 'shifts.manage', before: ({ ctx, params }) => offline.retry(ctx, params.id), handler: async ({ pre }) => pre });

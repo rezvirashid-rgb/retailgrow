@@ -3,6 +3,7 @@ import { SignJWT, jwtVerify } from 'jose';
 import type { Ctx } from '../shared/context';
 import { forbidden, unauthenticated } from '../shared/errors';
 import { loadPrincipal } from '../modules/auth/auth.service';
+import { keyContext } from '../modules/developer/keys.service';
 import { env } from '../config/env';
 
 const KEY = new TextEncoder().encode(env.JWT_SECRET);
@@ -24,6 +25,11 @@ export async function requireUser(req: Request, _res: Response, next: NextFuncti
   if (wanted && !p.storeIds.includes(wanted)) throw forbidden('You do not have access to this store');
   (req as any).principal = p;
   (req as any).ctx = { tenantId: p.tenantId, actorType: 'USER', userId: p.userId, userName: p.name, perms: p.perms, features: p.features, storeId: wanted, correlationId: (req as any).correlationId, ip: req.ip ?? null } satisfies Ctx;
+  next();
+}
+export async function requireKey(req: Request, _res: Response, next: NextFunction) {
+  const raw = /^Bearer (rfk_[\w-]{20,80})$/.exec(req.get('authorization') ?? '')?.[1]; if (!raw) throw unauthenticated('Send your API key as a Bearer token', 'BAD_API_KEY');
+  (req as any).ctx = await keyContext(raw, (req as any).correlationId, req.ip ?? null);
   next();
 }
 export async function requirePlatform(req: Request, _res: Response, next: NextFunction) {

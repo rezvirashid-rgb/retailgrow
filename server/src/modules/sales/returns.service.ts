@@ -1,4 +1,4 @@
-import { D, cumulativeShare, round, roundToIncrement, sum, amountInWords, type Decimal, type InvoiceDocument, type TaxComponent } from '@rf/shared';
+import { D, cumulativeShare, round, roundToIncrement, sum, amountInWords, documentHeader, type Decimal, type InvoiceDocument, type TaxComponent } from '@rf/shared';
 import { can, requirePerm } from '../../shared/context';
 import { badRequest, notFound, rule } from '../../shared/errors';
 import type { Row, Uow } from '../../shared/uow';
@@ -9,7 +9,7 @@ import * as loyalty from '../marketing/loyalty.service';
 import { activeWarehouse, moveStock, receiveCost } from '../inventory/stock.service';
 import { getSettings } from '../settings/settings.service';
 import * as repo from './sales.repo';
-import { TENDER_ACCOUNT, documentHeader, recordTaxes } from './sales.service';
+import { TENDER_ACCOUNT, recordTaxes } from './sales.service';
 import { shiftFor, terminalOf } from './shifts.service';
 
 export interface ReturnInput { lines: { saleLineId: number; quantity: string; condition: 'RESTOCK' | 'DAMAGED' | 'SCRAP' }[]; reason: string; refunds?: { method: string; amount: string; reference?: string | null }[]; terminalId?: number | null }

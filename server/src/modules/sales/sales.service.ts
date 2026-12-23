@@ -1,15 +1,15 @@
-import { D, addDays, amountInWords, formatBikramSambat, localHour, round, sum, type CountryPack, type Decimal, type InvoiceDocument, type Offer } from '@rf/shared';
+import { D, addDays, invoiceDocument, localHour, round, splitTenders, sum, type CountryPack, type Decimal, type InvoiceDocument, type Offer, type TenderLine } from '@rf/shared';
 import { can, requirePerm } from '../../shared/context';
 import { conflict, notFound, rule } from '../../shared/errors';
 import type { Row, Uow } from '../../shared/uow';
-import { nextTaxNumber, type EntityContext } from '../countries/countries.service';
+import { nextTaxNumber } from '../countries/countries.service';
 import * as customers from '../customers/customers.repo';
 import { post, type PostLine } from '../finance/posting.service';
 import * as loyalty from '../marketing/loyalty.service';
 import { averageCosts, moveStock, type Move } from '../inventory/stock.service';
 import { redeem } from '../promotions/promotions.service';
 import { getSettings } from '../settings/settings.service';
-import { price, type CartRequest, type Priced } from './pricing.service';
+import { price, type CartRequest } from './pricing.service';
 import * as repo from './sales.repo';
 import { shiftFor, terminalOf } from './shifts.service';
 
@@ -22,26 +22,21 @@ export interface SaleOptions {
   /** Only for demo data: sell as of an earlier moment. No route passes this. */
   at?: Date;
   /** A sale that already happened on a till without a connection. */
-  offline?: { number: string; fiscalYear: string; soldAt: Date; total: string; cashier?: { id: number; name: string } };
+  offline?: { number: string; fiscalYear: string; soldAt: Date; total: string; cashier: { id: number; name: string } | null; shift: Row | null };
 }
 export const TENDER_ACCOUNT: Record<string, string> = { CASH: 'CASH', CARD: 'CARD', WALLET: 'WALLET', BANK: 'BANK', POINTS: 'LOYALTY', CREDIT: 'AR' };
-export interface Tender { code: string; label: string; kind: string; amount: Decimal; reference: string | null }
 
 /** Checks tenders against the total. Only cash may exceed what is due; the rest comes back as change. */
-export function settle(pack: CountryPack, payments: PaymentInput[], due: Decimal, points = false): { tenders: Tender[]; paid: Decimal; change: Decimal; short: Decimal } {
-  const list = payments.map((p): Tender => {
+export function settle(pack: CountryPack, payments: PaymentInput[], due: Decimal, points = false): { tenders: TenderLine[]; paid: Decimal; change: Decimal; short: Decimal } {
+  const list = payments.map((p): TenderLine => {
     const t = points && p.method === 'POINTS' ? loyalty.POINTS : pack.tenders.find((x) => x.code === p.method);
     if (!t) throw rule('UNKNOWN_TENDER', `${p.method} is not accepted here`);
     if (D(p.amount).decimalPlaces() > pack.currency.decimals) throw rule('BAD_AMOUNT', `${pack.currency.code} amounts use ${pack.currency.decimals} decimals`);
     return { code: t.code, label: t.label, kind: t.kind, amount: D(p.amount), reference: p.reference ?? null };
   }).filter((t) => t.amount.gt(0));
-  const paid = sum(list.map((t) => t.amount));
-  let change = paid.minus(due);
-  if (change.lte(0)) return { tenders: list, paid, change: D(0), short: change.neg() };
-  let left = change;
-  for (const t of list.filter((x) => x.kind === 'CASH')) { const cut = left.lt(t.amount) ? left : t.amount; t.amount = t.amount.minus(cut); left = left.minus(cut); }
-  if (left.gt(0)) throw rule('OVERPAID', 'Only cash can be more than the amount due. Card, wallet and points payments cannot be more than the amount due');
-  return { tenders: list.filter((t) => t.amount.gt(0)), paid, change, short: D(0) };
+  const r = splitTenders(list, due);
+  if (r.over.gt(0)) throw rule('OVERPAID', 'Only cash can be more than the amount due. Card, wallet and points payments cannot be more than the amount due');
+  return r;
 }
 
 /** The single way a sale is made: POS, order fulfilment, offline sync and the public API all end here, in one transaction. */
@@ -49,7 +44,7 @@ export async function createSale(db: Uow, storeId: number, i: CheckoutInput, o: 
   const channel = o.channel ?? 'POS', committed = !!(o.order || o.offline), at = o.offline?.soldAt ?? o.at ?? new Date();
   if (channel === 'POS') requirePerm(db.ctx, 'pos.sell', storeId);
   const settings = await getSettings(db);
-  const terminal = i.terminalId ? await terminalOf(db, i.terminalId, storeId) : null;
+  const terminal = !i.terminalId ? null : o.offline ? await db.get('Terminals', i.terminalId, 'Terminal') : await terminalOf(db, i.terminalId, storeId);
   if (channel === 'POS' && !terminal) throw rule('TERMINAL_REQUIRED', 'Choose a terminal');
   const p = await price(db, storeId, i, { at, offers: o.offers, committed });
   if (p.needsApproval.length && !o.approvedBy) throw rule('APPROVAL_REQUIRED', p.needsApproval[0], { reasons: p.needsApproval });
@@ -74,7 +69,7 @@ export async function createSale(db: Uow, storeId: number, i: CheckoutInput, o: 
   const buyer = buyerOf(i, customer);
   if (pack.buyerDetailsAbove !== null && total.gt(pack.buyerDetailsAbove) && !committed && !(buyer?.name && buyer.address)) throw rule('BUYER_DETAILS_REQUIRED', `Sales above ${pack.currency.symbol} ${pack.buyerDetailsAbove} need the buyer’s name and address`);
 
-  const shift = channel === 'POS' ? await shiftFor(db, terminal!.id, settings.pos.requireShift) : o.offline ? null : await shiftFor(db, terminal?.id, tenders.some((t) => t.kind === 'CASH') && settings.pos.requireShift);
+  const shift = channel === 'POS' ? await shiftFor(db, terminal!.id, settings.pos.requireShift) : o.offline ? o.offline.shift : await shiftFor(db, terminal?.id, tenders.some((t) => t.kind === 'CASH') && settings.pos.requireShift);
   const { number, fiscalYear } = o.offline ?? await nextTaxNumber(db, p, 'INVOICE', `${store.code}${channel === 'POS' ? terminal!.code : ''}`, p.today);
   const warehouseId = o.order?.warehouseId ?? store.defaultWarehouseId;
   const costs = await averageCosts(db, entity.id, [...new Set(i.items.map((x) => x.variantId))]);
@@ -119,22 +114,7 @@ export async function createSale(db: Uow, storeId: number, i: CheckoutInput, o: 
   return { id: saleId, saleId, number, invoiceNumber: number, status: 'COMPLETED', subtotal: cart.subtotal.toFixed(4), discount: cart.discount.toFixed(4), tax: cart.tax.toFixed(4), total: total.toFixed(4), paid: total.minus(short).toFixed(4), change: change.toFixed(4), credit: short.toFixed(4), paymentStatus: short.gt(0) ? (short.eq(total) ? 'UNPAID' : 'PARTIAL') : 'PAID', currency: pack.currency.code, computedTotal: cart.total.toFixed(4), loyalty: doc.loyalty ?? null };
 }
 
-const buyerOf = (i: CartRequest, c: Row | null) => (c || i.buyer?.name || i.buyer?.taxRegNo ? { name: i.buyer?.name ?? c?.name ?? null, phone: i.buyer?.phone ?? c?.phone ?? null, address: i.buyer?.address ?? null, taxRegNo: i.buyer?.taxRegNo ?? c?.taxRegNo ?? null, certificate: c?.taxExempt ? c.exemptCertificate : null } : null);
-const rates = (components: { rate: string }[]) => (components.length ? components.map((c) => Number(c.rate)).filter((r, n, all) => r > 0 || all.length === 1).join(' + ') : '0');
-export const localDate = (pack: CountryPack, date: string) => (pack.invoice.showLocalDate && pack.fiscalYear.calendar === 'BIKRAM_SAMBAT' ? formatBikramSambat(date) : null);
-export function documentHeader(c: EntityContext, o: { at: Date; fiscalYear: string; terminal: Row | null; cashier: string | null }) {
-  const { pack, entity, store } = c;
-  return { issuedAt: o.at.toISOString(), businessDate: c.today, localDate: localDate(pack, c.today), fiscalYear: o.fiscalYear, timezone: store.timezone as string, currency: pack.currency, taxName: pack.taxName, pricesIncludeTax: pack.pricesIncludeTax, layout: pack.invoice,
-    seller: { name: entity.name, address: entity.address, phone: entity.phone, email: entity.email, taxIdLabel: pack.taxId.label, taxRegNo: entity.taxRegNo }, store: { code: store.code, name: store.name, address: store.address, phone: store.phone }, terminal: o.terminal?.code ?? null, cashier: o.cashier };
-}
-function invoiceDocument(p: Priced, o: { number: string; fiscalYear: string; at: Date; total: Decimal; roundOff: Decimal; buyer: InvoiceDocument['buyer']; terminal: Row | null; cashier: string | null; tenders: Tender[]; change: Decimal; credit: Decimal; items: CheckoutInput['items']; note: string | null }): InvoiceDocument {
-  const { cart, pack } = p, dp = pack.currency.decimals, m = (v: Decimal) => v.toFixed(dp);
-  return { kind: 'INVOICE', number: o.number, originalNumber: null, originalDate: null, reason: null, ...documentHeader(p, o), buyer: o.buyer,
-    lines: cart.lines.map((l, n) => ({ sn: n + 1, sku: p.rows[n].sku, description: [p.rows[n].title, p.rows[n].name].filter(Boolean).join(' – '), hsCode: p.rows[n].hsCode, unit: p.rows[n].unit, quantity: String(Number(o.items[n].quantity)), unitPrice: D(o.items[n].unitPrice ?? p.rows[n].price ?? 0).toFixed(dp), discount: m(l.lineDiscount.plus(l.orderDiscount)), taxable: m(l.taxable), taxRate: rates(l.components), tax: m(l.tax), total: m(l.total) })),
-    offers: cart.appliedOffers.map((a) => ({ code: a.code, name: a.name, amount: m(a.amount) })), subtotal: m(cart.subtotal), discount: m(cart.discount), taxable: m(cart.taxable), tax: m(cart.tax), roundOff: m(o.roundOff), total: m(o.total),
-    taxSummary: cart.taxSummary.map((t) => ({ label: t.label, rate: t.rate, taxable: m(t.taxable), amount: m(t.amount) })), payments: o.tenders.map((t) => ({ label: t.label, amount: m(t.kind === 'CASH' ? t.amount.plus(o.change) : t.amount), reference: t.reference })), paid: m(o.total.minus(o.credit)), change: m(o.change), credit: m(o.credit),
-    amountInWords: pack.invoice.showAmountInWords ? amountInWords(o.total, pack.currency.major, pack.currency.minor, pack.currency) : null, note: o.note };
-}
+const buyerOf = (i: CartRequest, c: Row | null): InvoiceDocument['buyer'] => (c || i.buyer?.name || i.buyer?.taxRegNo ? { name: i.buyer?.name ?? c?.name ?? null, phone: i.buyer?.phone ?? c?.phone ?? null, address: i.buyer?.address ?? null, taxRegNo: i.buyer?.taxRegNo ?? c?.taxRegNo ?? null, certificate: c?.taxExempt ? c.exemptCertificate : null } : null);
 export async function recordTaxes(db: Uow, d: { entityId: number; storeId: number; docType: 'SALE' | 'RETURN'; docId: number; date: string }, lines: { taxCode: string; components: { component: string; label: string; jurisdiction: string | null; rate: string; taxable: Decimal; amount: Decimal }[] }[], sign: 1 | -1) {
   const m = new Map<string, any>();
   for (const l of lines) for (const c of l.components) {
