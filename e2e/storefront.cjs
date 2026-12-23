@@ -90,6 +90,14 @@ const check = async (name, f) => { try { await f(); console.log(`PASS  ${name}`)
     await p.locator('div.sticky').getByRole('button', { name: 'Add to bag' }).click(); await p.locator('img[data-flying]').waitFor({ state: 'attached' }); await p.locator('img[data-flying]').waitFor({ state: 'detached' });
     await p.getByRole('link', { name: 'Bag, 1 items' }).waitFor(); await solid.close();
   });
+  await check('3D: every room can be walked from its first place to its last', async () => {
+    const solid = await browser.newContext({ ...devices['Pixel 7'] }), p = await solid.newPage(); p.setDefaultTimeout(30_000);
+    p.on('pageerror', (e) => problems.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') problems.push(`${p.url()} ${m.text()}`); });
+    for (const [slug, last, words] of [['home-textiles', 'Evening', 'Lamps on, feet up.'], ['kitchen-dining', 'Dinner', 'Sit down and eat.'], ['decor', 'Lamp', 'And there is light.'], ['gifts-stationery', 'Your note', 'Add a gift message at checkout.']]) {
+      await p.goto(`${site('nokshi')}/c/${slug}`); await p.locator('canvas').waitFor(); await p.getByRole('button', { name: last, exact: true }).click(); await p.getByText(words).waitFor();
+    }
+    await solid.close();
+  });
   if (problems.length) { failed++; console.log(`FAIL  no errors in the browser\n      ${[...new Set(problems)].slice(0, 6).join('\n      ')}`); }
   console.log(failed ? `${failed} failed` : 'All passed');
   await browser.close(); smtp.close(); process.exit(failed ? 1 : 0);
