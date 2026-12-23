@@ -9,6 +9,10 @@ const schema = z.object({
   PORT: z.coerce.number().default(4000),
   APP_NAME: z.string().default('RetailFlow'),
   PUBLIC_URL: z.string().default('http://localhost:5173'),
+  /** Address of online shops. The star becomes each shop's own name. */
+  SHOP_URL: z.string().regex(/^https?:\/\/\*\.[a-z0-9.-]+(:\d+)?$/i, 'SHOP_URL looks like https://*.example.com').default('http://*.localhost:3000'),
+  /** The shop to show at any other address. For an installation with a single shop. */
+  SHOP_DEFAULT: z.string().default(''),
   CORS_ORIGINS: z.string().default('http://localhost:5173').transform((s) => s.split(',').map((x) => x.trim()).filter(Boolean)),
   DB_HOST: z.string().default('127.0.0.1'), DB_PORT: z.coerce.number().default(1433), DB_NAME: z.string().regex(/^\w+$/).default('retailflow'),
   DB_TRUST_CERT: z.string().default('false').transform((v) => v === 'true'),

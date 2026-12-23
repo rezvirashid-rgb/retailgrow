@@ -55,6 +55,14 @@ export async function offersFor(db: Uow, o: { codes: string[]; storeId: number; 
   if (rejected.length && !o.lenient) throw rule('COUPON_REJECTED', `Coupon ${rejected[0].code} ${rejected[0].reason}`, rejected);
   return { offers, rejected };
 }
+/** An order uses its offers when the goods leave. Until then its use is kept for it, so a single-use code works once and not on five orders at the same time. */
+export async function promise(db: Uow, used: { id: number; code: string }[], customerId: number | null) {
+  for (const u of [...used].sort((a, b) => a.id - b.id)) {
+    const c = await repo.promised(db, u.id, customerId);
+    if (c.usageCap !== null && c.usedCount + c.waiting >= c.usageCap) throw rule('COUPON_REJECTED', `Coupon ${u.code} has been fully used`, [{ code: u.code, reason: 'has been fully used' }]);
+    if (c.perCustomerCap !== null && c.ownUsed + c.own >= c.perCustomerCap) throw rule('COUPON_REJECTED', `Coupon ${u.code} was already used by this customer`, [{ code: u.code, reason: 'was already used by this customer' }]);
+  }
+}
 export async function redeem(db: Uow, saleId: number, customerId: number | null, used: { id: number; code: string; amount: any }[], force = false) {
   for (const u of [...used].sort((a, b) => a.id - b.id)) {
     if (!await repo.claim(db, u.id, force)) throw rule('COUPON_REJECTED', `Coupon ${u.code} has been fully used`);

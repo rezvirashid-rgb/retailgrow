@@ -51,6 +51,14 @@ export function earned(a: OpenAccount | null, net: Decimal, total: Decimal, paid
   return net.times(D(1).minus(paidInPoints.div(total))).div(a.program.spendPerPoint).times(a.account.multiplier).floor().toNumber();
 }
 export async function onSale(db: Uow, a: OpenAccount | null, saleId: number, redeemed: number, earn: number) { if (!a) return; await move(db, a, 'REDEEM', -redeemed, { saleId }); await move(db, a, 'EARN', earn, { saleId }); }
+/** Points spent on an order leave the balance at once, so they cannot be spent twice while it waits. */
+export const onOrder = (db: Uow, a: OpenAccount, points: number, number: string) => move(db, a, 'REDEEM', -points, { note: number });
+/** Gives them back when the order is cancelled. The payment line returned the exact money; this settles any change in what a point is worth. */
+export async function onOrderCancelled(db: Uow, o: Row, amount: Decimal): Promise<PostLine[]> {
+  const a = o.pointsRedeemed ? await open(db, o.legalEntityId, o.customerId, false) : null; if (!a) return [];
+  await move(db, a, 'RESTORE', o.pointsRedeemed, { note: o.number }); const diff = amount.minus(D(o.pointsRedeemed).times(a.program.pointValue));
+  return [{ account: 'LOYALTY', debit: diff }, { account: 'LOYALTY_EXPENSE', credit: diff }];
+}
 export const saleLines = (a: OpenAccount | null, earn: number): PostLine[] => (a && earn ? gl(earn, a.program.pointValue) : []);
 
 /** Takes back the points a sale earned and gives back the points it used, in proportion to what was returned. Returning in steps adds up exactly. */

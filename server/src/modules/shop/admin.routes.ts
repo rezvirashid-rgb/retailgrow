@@ -1,0 +1,32 @@
+import multer from 'multer';
+import { z } from 'zod';
+import { SCENES } from '@rf/shared';
+import { requireUser } from '../../middleware/auth';
+import { badRequest } from '../../shared/errors';
+import { amount, day, defineRoutes, id, optText, rowVer, text } from '../../shared/http';
+import * as svc from './admin.service';
+import { shopSettings, shopTheme } from './settings';
+
+export const { router, route } = defineRoutes('/online');
+const common = { tag: 'Online shop', perm: 'shop.manage', feature: 'online_shop' } as const, slug = z.string().trim().toLowerCase().max(40);
+route({ ...common, method: 'get', path: '/shops', summary: 'Online shops and the companies without one', handler: ({ db }) => svc.list(db) });
+route({ ...common, method: 'post', path: '/shops', summary: 'Start an online shop for a company', status: 201, body: z.object({ legalEntityId: id, storeId: id, slug, name: text(80) }), handler: ({ db, body }) => svc.create(db, body) });
+route({ ...common, method: 'get', path: '/shops/:id', summary: 'Settings, look and what is still missing', handler: ({ db, params }) => svc.detail(db, params.id) });
+route({ ...common, method: 'patch', path: '/shops/:id', summary: 'Change, open or close a shop', body: z.object({ name: text(80).optional(), tagline: optText(160), slug: slug.optional(), storeId: id.optional(), status: z.enum(['OPEN', 'CLOSED']).optional(), theme: shopTheme.optional(), settings: shopSettings.optional(), pickupStores: z.array(id).max(50).optional(), logoFileId: id.nullish(), rowVer }), handler: ({ db, params, body }) => svc.save(db, params.id, body) });
+route({ ...common, method: 'put', path: '/shops/:id/zones', summary: 'Delivery areas, prices and times', body: z.object({ zones: z.array(z.object({ name: text(100), areas: z.array(text(80)).max(300), price: amount, freeAbove: amount.nullish(), daysMin: z.number().int().min(0).max(90), daysMax: z.number().int().min(0).max(90), cashOnDelivery: z.boolean(), jurisdictions: z.array(text(20)).max(10).nullish() })).max(50) }), handler: ({ db, params, body }) => svc.setZones(db, params.id, body.zones) });
+route({ ...common, method: 'post', path: '/shops/:id/domains', summary: 'Use your own web address', body: z.object({ host: z.string().trim().toLowerCase().max(200).regex(/^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/, 'Enter a domain such as shop.example.com') }), handler: ({ db, params, body }) => svc.addDomain(db, params.id, body.host) });
+route({ ...common, method: 'post', path: '/domains/:id/verify', summary: 'Check the TXT record', before: ({ ctx, params }) => svc.lookUpDomain(ctx, params.id), handler: ({ db, params, pre }) => svc.verifyDomain(db, params.id, pre) });
+route({ ...common, method: 'delete', path: '/domains/:id', summary: 'Stop using an address', handler: ({ db, params }) => svc.removeDomain(db, params.id) });
+route({ ...common, method: 'get', path: '/shops/:id/report', summary: 'Visits, bags, orders and searches', query: z.object({ from: day, to: day }), handler: ({ db, params, query }) => svc.report(db, params.id, query.from, query.to) });
+route({ ...common, method: 'get', path: '/categories', summary: 'Categories and their rooms', handler: ({ db }) => svc.categories(db) });
+route({ ...common, method: 'patch', path: '/categories/:id', summary: 'Choose a room, an address and a few words', body: z.object({ slug: text(120).optional(), scene: z.enum(Object.keys(SCENES) as [string, ...string[]]).optional(), intro: optText(300), sort: z.number().int().min(0).max(9999).optional(), hidden: z.boolean().optional() }), handler: ({ db, params, body }) => svc.saveCategory(db, params.id, body) });
+route({ ...common, method: 'get', path: '/products', summary: 'What is shown online', list: true, query: z.object({ online: z.enum(['yes', 'no']).optional() }), handler: ({ db, query }) => svc.products(db, query) });
+route({ ...common, method: 'post', path: '/products/publish', summary: 'Show or hide several products', body: z.object({ productIds: z.array(id).min(1).max(1000).optional(), all: z.boolean().optional(), online: z.boolean() }).refine((b) => !!b.productIds !== !!b.all, 'Choose some products, or all of them'), handler: ({ db, body }) => svc.publish(db, body) });
+route({ ...common, method: 'get', path: '/products/:id', summary: 'How a product appears online', handler: ({ db, params }) => svc.product(db, params.id) });
+route({ ...common, method: 'patch', path: '/products/:id', summary: 'Photos, 3D model, words and address', body: z.object({ slug: text(200).optional(), online: z.boolean().optional(), featured: z.boolean().optional(), story: optText(4000), modelFileId: id.nullish(), media: z.array(z.object({ fileId: id, alt: optText(200), optionValue: optText(60) })).max(20).optional() }), handler: ({ db, params, body }) => svc.saveProduct(db, params.id, body) });
+// The upload is read only after the person is known, so strangers cannot fill the memory.
+router.post('/files', requireUser, multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } }).single('file'));
+route({ ...common, method: 'post', path: '/files', summary: 'Upload a picture or a 3D model (multipart field "file", 8 MB)', status: 201, handler: ({ db, req }) => { const f = (req as any).file as Express.Multer.File | undefined; if (!f) throw badRequest('Choose a file'); return svc.upload(db, { name: f.originalname, data: f.buffer }); } });
+route({ ...common, method: 'get', path: '/reviews', summary: 'Reviews', list: true, query: z.object({ status: z.enum(['PENDING', 'PUBLISHED', 'REJECTED']).optional() }), handler: ({ db, query }) => svc.reviews(db, query) });
+route({ ...common, method: 'post', path: '/reviews/:id', summary: 'Publish or refuse a review', body: z.object({ status: z.enum(['PUBLISHED', 'REJECTED']), reply: optText(1000) }), handler: ({ db, params, body }) => svc.decide(db, params.id, body) });
+route({ tag: 'Online shop', perm: 'orders.write', method: 'post', path: '/orders/:id/claim', summary: 'Say whether the customer’s payment arrived', body: z.object({ found: z.boolean(), amount: amount.optional() }), handler: ({ db, params, body }) => svc.settleClaim(db, params.id, body) });

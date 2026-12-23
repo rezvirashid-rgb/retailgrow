@@ -12,6 +12,8 @@ import '../modules/marketing/delivery.service';
 import '../modules/marketing/loyalty.service';
 import '../modules/notifications/notifications.service';
 import '../modules/reports/reports.service';
+import '../modules/shop/messages';
+import '../modules/shop/shop.service';
 
 on('email.system', async (_ctx, p) => { await sendSystemMail(p); });
 every('cleanup', 24 * 60, (ctx) => withPlatform(ctx, cleanup));

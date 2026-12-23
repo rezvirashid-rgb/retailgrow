@@ -13,13 +13,14 @@ export function sniff(b: Buffer): { mime: string; ext: string } | null {
   if (starts(b, 0x89, 0x50, 0x4e, 0x47)) return { mime: 'image/png', ext: 'png' };
   if (starts(b, 0xff, 0xd8, 0xff)) return { mime: 'image/jpeg', ext: 'jpg' };
   if (b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP') return { mime: 'image/webp', ext: 'webp' };
+  if (b.subarray(0, 4).toString() === 'glTF') return { mime: 'model/gltf-binary', ext: 'glb' };
   if (b.subarray(0, 5).toString() === '%PDF-') return { mime: 'application/pdf', ext: 'pdf' };
   return null;
 }
 const pathOf = (key: string) => resolve(env.STORAGE_DIR, key);
-export async function saveFile(db: Uow, f: { name: string; data: Buffer; entityType: string; entityId?: number | null; imagesOnly?: boolean }) {
+export async function saveFile(db: Uow, f: { name: string; data: Buffer; entityType: string; entityId?: number | null; imagesOnly?: boolean; models?: boolean }) {
   const t = sniff(f.data);
-  if (!t || (f.imagesOnly && t.mime === 'application/pdf')) throw badRequest(f.imagesOnly ? 'Upload a PNG, JPEG or WebP image' : 'Upload a PNG, JPEG, WebP or PDF file');
+  if (!t || (f.imagesOnly && t.mime === 'application/pdf') || (!f.models && t.ext === 'glb')) throw badRequest(f.imagesOnly ? 'Upload a PNG, JPEG or WebP image' : 'Upload a PNG, JPEG, WebP or PDF file');
   const key = `${db.ctx.tenantId}/${randomUUID()}.${t.ext}`;
   await mkdir(dirname(pathOf(key)), { recursive: true });
   await writeFile(pathOf(key), f.data);

@@ -10,6 +10,7 @@ export const byName = (db: Uow, table: 'Categories' | 'Brands', name: string) =>
 const LIST_FOR_STORE = `SELECT TOP 2 l.Id, l.StoreId FROM dbo.PriceLists l JOIN dbo.Stores s ON s.TenantId = l.TenantId AND s.Id = @storeId WHERE l.TenantId = @tid AND l.Status = 'ACTIVE' AND (l.StoreId = s.Id OR (l.LegalEntityId = s.LegalEntityId AND l.IsDefault = 1))`;
 const PRICE_AT = (at: string) => `OUTER APPLY (SELECT TOP 1 pp.Price, pp.EffectiveTo FROM dbo.ProductPrices pp JOIN (${LIST_FOR_STORE}) l ON l.Id = pp.PriceListId WHERE pp.TenantId = v.TenantId AND pp.VariantId = v.Id AND pp.EffectiveFrom <= ${at} AND (pp.EffectiveTo IS NULL OR pp.EffectiveTo > ${at})
   ORDER BY CASE WHEN l.StoreId IS NULL THEN 1 ELSE 0 END, pp.EffectiveFrom DESC, pp.Id DESC) pr`, PRICE = PRICE_AT('SYSUTCDATETIME()');
+export { PRICE };
 
 export const products = (db: Uow, q: PageQuery & { categoryId?: number; brandId?: number; status?: string; storeId?: number | null }) => db.page({
   select: `p.Id, p.Title, p.Status, p.Unit, p.ImageFileId, p.TrackStock, p.CreatedAt, p.RowVer, c.Name CategoryName, b.Name BrandName, x.VariantCount, x.FirstSku, st.OnHand, st.Available, pr.MinPrice, pr.MaxPrice`,
@@ -32,7 +33,7 @@ export const variantBySku = (db: Uow, sku: string) => db.one(`SELECT v.*, p.Titl
 export const hasHistory = async (db: Uow, variantId: number) => !!(await db.one(`SELECT TOP 1 1 x FROM dbo.StockBalances WHERE TenantId = @tid AND VariantId = @variantId AND (OnHand <> 0 OR Reserved <> 0 OR Damaged <> 0 OR InTransit <> 0)`, { variantId }));
 
 /** Everything the till needs about a variant in one store. Filters by ids, exact code, or free text. */
-export const sellable = (db: Uow, storeId: number, o: { ids?: number[]; code?: string; search?: string; categoryId?: number; limit?: number; all?: boolean; after?: number; /** Prices as of an earlier moment. */ at?: Date }) => db.q(`SELECT TOP (@lim) v.Id VariantId, v.ProductId, v.SKU, v.Barcode, v.Name, v.OptionValuesJson, v.Status, p.Status ProductStatus, p.Title, p.Unit, p.HsCode, p.TrackStock, p.ReturnableDays, p.ImageFileId, c.Path CategoryPath, c.Name CategoryName, pr.Price,
+export const sellable = (db: Uow, storeId: number, o: { ids?: number[]; code?: string; search?: string; categoryId?: number; limit?: number; all?: boolean; after?: number; /** Prices as of an earlier moment. */ at?: Date }) => db.q(`SELECT TOP (@lim) v.Id VariantId, v.ProductId, v.SKU, v.Barcode, v.Name, v.OptionValuesJson, v.Status, p.Status ProductStatus, p.Kind, p.Title, p.Unit, p.HsCode, p.TrackStock, p.ReturnableDays, p.ImageFileId, c.Path CategoryPath, c.Name CategoryName, pr.Price,
     ISNULL(tc.TaxCode, dt.Code) TaxCode, ISNULL(b.OnHand, 0) OnHand, ISNULL(b.OnHand - b.Reserved, 0) Available, vc.AvgCost
   FROM dbo.ProductVariants v JOIN dbo.Products p ON p.TenantId = v.TenantId AND p.Id = v.ProductId JOIN dbo.Categories c ON c.TenantId = p.TenantId AND c.Id = p.CategoryId
   JOIN dbo.Stores s ON s.TenantId = v.TenantId AND s.Id = @storeId JOIN dbo.LegalEntities e ON e.TenantId = s.TenantId AND e.Id = s.LegalEntityId

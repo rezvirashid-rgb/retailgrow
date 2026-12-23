@@ -14,5 +14,7 @@ import { router as crm } from './crm/crm.routes';
 import { router as reports } from './reports/reports.routes';
 import { router as marketing } from './marketing/marketing.routes';
 import { router as integrations } from './integrations/integrations.routes';
+import { router as shop } from './shop/shop.routes';
+import { router as online } from './shop/admin.routes';
 import { router as developer } from './developer/developer.routes';
-export const modules: [string, Router][] = [['/auth', auth], ['/platform', platform], ['/files', files], ['/coupons', coupons], ['/customers', customers], ['/stock', stock], ['', settings], ['', catalog], ['', sales], ['', purchases], ['', finance], ['', crm], ['', reports], ['', marketing], ['', integrations], ['', developer]];
+export const modules: [string, Router][] = [['/auth', auth], ['/shop', shop], ['/online', online], ['/platform', platform], ['/files', files], ['/coupons', coupons], ['/customers', customers], ['/stock', stock], ['', settings], ['', catalog], ['', sales], ['', purchases], ['', finance], ['', crm], ['', reports], ['', marketing], ['', integrations], ['', developer]];

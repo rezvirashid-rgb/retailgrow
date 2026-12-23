@@ -14,7 +14,7 @@ export const PERMISSIONS = {
   'suppliers.read': 'View suppliers', 'suppliers.write': 'Manage suppliers', 'suppliers.bank': 'See supplier bank details',
   'purchases.read': 'View purchasing documents', 'purchases.write': 'Create purchase orders and returns', 'purchases.approve': 'Approve purchase orders', 'purchases.receive': 'Receive goods (GRN)',
   'purchases.invoice': 'Enter and match supplier invoices',
-  'campaigns.read': 'View campaigns', 'campaigns.write': 'Create campaigns and templates', 'campaigns.approve': 'Approve and send campaigns', 'loyalty.manage': 'Manage loyalty',
+  'campaigns.read': 'View campaigns', 'campaigns.write': 'Create campaigns and templates', 'campaigns.approve': 'Approve and send campaigns', 'loyalty.manage': 'Manage loyalty', 'shop.manage': 'Run the online shop',
   'finance.read': 'View accounts, ledgers and invoices', 'finance.post': 'Post journals and payments', 'finance.close': 'Close and reopen periods',
   'expenses.write': 'Record expenses', 'expenses.approve': 'Approve expenses', 'tax.write': 'Maintain tax rates',
   'employees.read': 'View employees', 'employees.write': 'Manage employees and logins', 'attendance.self': 'Clock in and out', 'roles.write': 'Manage roles and permissions', 'stores.write': 'Manage stores and terminals',
@@ -34,5 +34,5 @@ export const DEFAULT_ROLES: { name: string; description: string; permissions: Pe
   { name: 'Purchase Manager', description: 'Suppliers and procurement', permissions: [...viewers, 'suppliers.read', 'suppliers.write', 'purchases.read', 'purchases.write', 'purchases.approve', 'purchases.receive', 'purchases.invoice', 'pricing.cost', 'reports.view'] },
   { name: 'Accountant', description: 'Books, ledgers, tax and expenses', permissions: [...viewers, 'sales.read', 'orders.read', 'suppliers.read', 'suppliers.bank', 'purchases.read', 'purchases.invoice', 'pricing.cost', 'finance.read', 'finance.post', 'finance.close',
     'expenses.write', 'expenses.approve', 'tax.write', 'reports.view', 'data.export', 'audit.read'] },
-  { name: 'Marketing Manager', description: 'Segments, campaigns and loyalty', permissions: [...viewers, 'customers.write', 'customers.groups', 'followups.manage', 'coupons.write', 'campaigns.read', 'campaigns.write', 'campaigns.approve', 'loyalty.manage', 'reports.view'] },
+  { name: 'Marketing Manager', description: 'Segments, campaigns and loyalty', permissions: [...viewers, 'customers.write', 'customers.groups', 'followups.manage', 'coupons.write', 'campaigns.read', 'campaigns.write', 'campaigns.approve', 'loyalty.manage', 'shop.manage', 'reports.view'] },
 ];

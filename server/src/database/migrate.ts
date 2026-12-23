@@ -66,8 +66,8 @@ export async function migrate(log: (m: string) => void = console.log): Promise<v
     }
     await db.query(`IF NOT EXISTS (SELECT 1 FROM dbo.SubscriptionPlans) INSERT dbo.SubscriptionPlans (Code, Name, PriceMonthly, MaxStores, MaxUsers, MaxProducts, FeaturesJson) VALUES
       ('STARTER', 'Starter', 19, 1, 5, 2000, '[]'),
-      ('GROWTH', 'Growth', 59, 5, 25, 20000, '["marketing","loyalty","multi_store","advanced_analytics"]'),
-      ('ENTERPRISE', 'Enterprise', 199, NULL, NULL, NULL, '["marketing","loyalty","multi_store","advanced_analytics","api","webhooks"]')`);
+      ('GROWTH', 'Growth', 59, 5, 25, 20000, '["marketing","loyalty","multi_store","advanced_analytics","online_shop"]'),
+      ('ENTERPRISE', 'Enterprise', 199, NULL, NULL, NULL, '["marketing","loyalty","multi_store","advanced_analytics","api","webhooks","online_shop"]')`);
   } finally { await db.close(); }
   // Row-Level Security hides tenant rows even from the owner, so tenant data is touched through the platform login.
   const platform = await new sql.ConnectionPool({ ...adminConfig(env.DB_NAME), user: env.DB_PLATFORM_USER, password: env.DB_PLATFORM_PASSWORD }).connect();

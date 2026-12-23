@@ -37,7 +37,7 @@ export async function price(db: Uow, storeId: number, r: CartRequest, o: PriceOp
     if (i.unitPrice != null && D(i.unitPrice).decimalPlaces() > pack.currency.decimals) throw rule('BAD_PRICE', `${pack.currency.code} prices use ${pack.currency.decimals} decimals`);
     return v;
   });
-  const lines: CartLine[] = r.items.map((i, n) => ({ variantId: i.variantId, productId: rows[n].productId, categoryIds: rows[n].categoryPath.split('/').filter(Boolean).map(Number), quantity: i.quantity, unitPrice: i.unitPrice ?? rows[n].price ?? '0', taxCode: rows[n].taxCode, discount: i.discount }));
+  const lines: CartLine[] = r.items.map((i, n) => ({ variantId: i.variantId, productId: rows[n].productId, categoryIds: rows[n].categoryPath.split('/').filter(Boolean).map(Number), quantity: i.quantity, unitPrice: i.unitPrice ?? rows[n].price ?? '0', taxCode: rows[n].taxCode, discount: i.discount, isCharge: rows[n].kind === 'CHARGE' }));
   const offers = o.offers ?? (await offersFor(db, { codes: r.coupons ?? [], storeId, currency: pack.currency.code, customerId: customer?.id ?? null, at })).offers;
   const exempt = !!customer?.taxExempt && (!customer.exemptUntil || customer.exemptUntil >= ctx.today);
   const region = r.buyer?.region, home = store.taxRegion ?? ctx.entity.taxRegion;

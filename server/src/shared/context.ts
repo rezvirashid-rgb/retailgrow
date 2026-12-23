@@ -3,7 +3,7 @@ import { badRequest, forbidden } from './errors';
 
 export interface Ctx {
   tenantId: number;
-  actorType: 'USER' | 'SYSTEM' | 'API_KEY' | 'PLATFORM';
+  actorType: 'USER' | 'SYSTEM' | 'API_KEY' | 'PLATFORM' | 'SHOPPER';
   userId: number | null;
   userName: string;
   /** Permission → 'ALL' stores, or the list of stores it applies to. */

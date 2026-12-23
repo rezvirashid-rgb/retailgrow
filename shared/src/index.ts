@@ -6,3 +6,4 @@ export * from './tax';
 export * from './cart';
 export * from './permissions';
 export * from './invoice';
+export * from './shop';

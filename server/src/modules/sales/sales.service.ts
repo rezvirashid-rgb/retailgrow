@@ -57,8 +57,8 @@ export async function createSale(db: Uow, storeId: number, i: CheckoutInput, o: 
   const allCash = kinds.length > 0 && kinds.every((k) => k === 'CASH') && !i.credit && deposit.isZero();
   const total = o.offline ? D(o.offline.total) : allCash ? p.cashTotal : cart.total, exact = cart.total.minus(cart.roundOff), roundOff = total.minus(exact);
   const { tenders, change, short } = settle(pack, i.payments, total.minus(deposit), !o.offline);
-  const member = await loyalty.open(db, entity.id, customer?.id ?? null), inPoints = sum(tenders.filter((t) => t.kind === 'POINTS').map((t) => t.amount));
-  const redeemed = await loyalty.redeemable(db, member, inPoints, total), pointsEarned = loyalty.earned(member, cart.taxable, total, inPoints);
+  const member = await loyalty.open(db, entity.id, customer?.id ?? null), inPoints = sum(tenders.filter((t) => t.kind === 'POINTS').map((t) => t.amount)), before = sum(deposits.filter((d) => d.kind === 'POINTS').map((d) => d.left as Decimal));
+  const redeemed = await loyalty.redeemable(db, member, inPoints, total), pointsEarned = loyalty.earned(member, cart.taxable, total, inPoints.plus(before)), pointsUsed = redeemed + (o.order?.pointsRedeemed ?? 0);
   if (short.gt(0) && !i.credit && !o.offline) throw rule('PAYMENT_SHORT', `${pack.currency.symbol} ${short.toFixed(pack.currency.decimals)} is still to be paid`, { short: short.toFixed(4) });
   if (short.gt(0) && !customer) throw rule('CUSTOMER_REQUIRED', 'Add a customer to sell on credit');
   if (short.gt(0) && !committed) {
@@ -76,11 +76,11 @@ export async function createSale(db: Uow, storeId: number, i: CheckoutInput, o: 
   const unitCost = i.items.map((x, n) => (p.rows[n].trackStock ? D(costs.get(x.variantId) ?? 0) : D(0))), lineCost = i.items.map((x, n) => round(unitCost[n].times(x.quantity), 4)), costTotal = sum(lineCost);
   const cashier = o.offline?.cashier ?? { id: db.ctx.userId, name: db.ctx.userName };
   const doc = invoiceDocument(p, { number, fiscalYear, at, total, roundOff, buyer, terminal, cashier: cashier.name, tenders: [...deposits.map((d) => ({ code: d.tenderCode, label: `${d.tenderCode} (deposit)`, kind: d.kind, amount: d.left, reference: d.reference })), ...tenders], change, credit: short, items: i.items, note: i.note ?? null });
-  if (member) doc.loyalty = { earned: pointsEarned, redeemed, balance: member.account.points - redeemed + pointsEarned };
+  if (member) doc.loyalty = { earned: pointsEarned, redeemed: pointsUsed, balance: member.account.points - redeemed + pointsEarned };
 
   const saleId = await db.insert('Sales', { Number: number, LegalEntityId: entity.id, StoreId: storeId, WarehouseId: warehouseId, TerminalId: terminal?.id, ShiftId: shift?.id, OrderId: o.order?.id, CustomerId: customer?.id, CashierId: cashier.id, CashierName: cashier.name, Channel: channel,
     BusinessDate: p.today, SoldAt: at, LocalHour: localHour(at, store.timezone), FiscalYear: fiscalYear, CurrencyCode: pack.currency.code, CountryCode: entity.countryCode, PackVersion: entity.packVersion, Subtotal: cart.subtotal, Discount: cart.discount, Taxable: cart.taxable, Tax: cart.tax, RoundOff: roundOff, Total: total,
-    Paid: total.minus(short), ChangeDue: change, CreditAmount: short, CostTotal: costTotal, PointsEarned: pointsEarned, PointsRedeemed: redeemed, TaxExempt: p.exempt, SnapshotJson: JSON.stringify(doc), ApprovedBy: o.approvedBy?.id, ClientRef: i.clientRef, Note: i.note });
+    Paid: total.minus(short), ChangeDue: change, CreditAmount: short, CostTotal: costTotal, PointsEarned: pointsEarned, PointsRedeemed: pointsUsed, TaxExempt: p.exempt, SnapshotJson: JSON.stringify(doc), ApprovedBy: o.approvedBy?.id, ClientRef: i.clientRef, Note: i.note });
   await db.insertMany('SaleLines', i.items.map((x, n) => {
     const v = p.rows[n], l = cart.lines[n], days = v.returnableDays ?? settings.returns.windowDays;
     return { SaleId: saleId, LineNumber: n + 1, VariantId: x.variantId, ProductId: v.productId, SKU: v.sku, Title: v.title, VariantName: v.name, HsCode: v.hsCode, Unit: v.unit, Quantity: D(x.quantity), ListPrice: v.price ?? x.unitPrice ?? 0, UnitPrice: D(x.unitPrice ?? v.price ?? 0), Gross: l.gross, LineDiscount: l.lineDiscount, OrderDiscount: l.orderDiscount,

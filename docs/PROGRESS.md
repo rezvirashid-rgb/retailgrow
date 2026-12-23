@@ -17,7 +17,7 @@ Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md); the 
 | Online shop step | State |
 |---|---|
 | 0 Safety work | Done |
-| 1 Shop API | In progress |
+| 1 Shop API | Done: public `/shop` routes, back-office `/online` routes (no screens until step 4). Gate tests in `server/tests/shop.test.ts` |
 | 2 Storefront without 3D | |
 | 3 3D rooms | |
 | 4 Back-office screens, demo shop | |
@@ -29,6 +29,8 @@ A page appears in the menu (`client/src/app/nav.ts`) only once it exists.
 - Browser tests for Nepal and the US, coverage matrix, runbook.
 - On shutdown the server reports not ready and keeps serving for `DRAIN_SECONDS`. Behind a load balancer nothing is lost; without one, a connection opened at the instant the port closes is refused.
 - Live payment and messaging providers were only tested against stand-ins. bKash, Nagad, SSLCommerz and Fonepay are recorded by hand.
+
+- Online shop: domain verification by DNS was tested with a stand-in resolver; customer texts and emails with the system test mailbox.
 
 ## Findings that shape the code
 - The `mssql` pool does not reset sessions. Tenant context must be overwritten at the start of every unit of work (`server/src/shared/uow.ts`). Never query a pool directly.

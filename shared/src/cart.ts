@@ -11,6 +11,8 @@ export interface Offer extends Discount {
 export interface CartLine {
   variantId: number; productId: number; categoryIds: number[];
   quantity: Num; unitPrice: Num; taxCode: string; discount?: Discount | null;
+  /** A fee such as delivery. Offers neither reduce it nor count it. */
+  isCharge?: boolean;
 }
 export interface CartInput {
   lines: CartLine[]; offers?: Offer[]; orderDiscount?: Discount | null;
@@ -29,8 +31,8 @@ export interface PricedCart {
 export const discountAmount = (d: Discount, base: Decimal, decimals: number): Decimal =>
   Decimal.max(0, Decimal.min(base, d.type === 'PERCENT' ? round(base.times(d.value).div(100), decimals) : round(d.value, decimals)));
 
-const inScope = (o: Offer, l: CartLine) => o.scope === 'ALL'
-  || (o.scope === 'PRODUCT' ? o.scopeIds.includes(l.productId) : l.categoryIds.some((c) => o.scopeIds.includes(c)));
+const inScope = (o: Offer, l: CartLine) => !l.isCharge && (o.scope === 'ALL'
+  || (o.scope === 'PRODUCT' ? o.scopeIds.includes(l.productId) : l.categoryIds.some((c) => o.scopeIds.includes(c))));
 
 function offerShares(o: Offer, lines: CartLine[], base: Decimal[], decimals: number): Decimal[] | null {
   const eligible = lines.map((l, i) => (inScope(o, l) ? base[i] : ZERO));
