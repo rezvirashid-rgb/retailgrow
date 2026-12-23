@@ -1,0 +1,9 @@
+import type { PageQuery, Uow } from '../../shared/uow';
+export const list = (db: Uow, q: PageQuery & { status?: string }) => db.page({ select: `c.*, g.Name GroupName, s.Name StoreName, (SELECT ISNULL(SUM(Amount), 0) FROM dbo.CouponRedemptions r WHERE r.TenantId = c.TenantId AND r.CouponId = c.Id) DiscountGiven`,
+  from: 'dbo.Coupons c LEFT JOIN dbo.CustomerGroups g ON g.TenantId = c.TenantId AND g.Id = c.CustomerGroupId LEFT JOIN dbo.Stores s ON s.TenantId = c.TenantId AND s.Id = c.StoreId', query: q, sort: { code: 'c.Code', name: 'c.Name', status: 'c.Status', startsAt: 'c.StartsAt', endsAt: 'c.EndsAt', usedCount: 'c.UsedCount' }, defaultSort: 'c.Id DESC',
+  params: { status: q.status, s: q.search ? `%${q.search}%` : null }, where: ['c.TenantId = @tid', q.status && 'c.Status = @status', q.search && '(c.Code LIKE @s OR c.Name LIKE @s)'] });
+/** Automatic offers plus the codes given, with everything needed to decide whether each applies. */
+export const candidates = (db: Uow, codes: string[], customerId: number | null) => db.q(`SELECT c.*, CASE WHEN c.CustomerGroupId IS NULL OR EXISTS (SELECT 1 FROM dbo.CustomerGroupMembers m WHERE m.TenantId = c.TenantId AND m.GroupId = c.CustomerGroupId AND m.CustomerId = @customerId) THEN 1 ELSE 0 END InGroup,
+  (SELECT COUNT(*) FROM dbo.CouponRedemptions r WHERE r.TenantId = c.TenantId AND r.CouponId = c.Id AND r.CustomerId = @customerId) CustomerUses FROM dbo.Coupons c WHERE c.TenantId = @tid AND ((c.IsAutomatic = 1 AND c.Status = 'APPROVED') OR c.Code IN (SELECT value COLLATE DATABASE_DEFAULT FROM OPENJSON(@codes))) ORDER BY c.Id`, { codes: JSON.stringify(codes), customerId });
+/** Counts one use. Fails when the cap was reached by someone else a moment ago. */
+export const claim = (db: Uow, id: number, force: boolean) => db.exec(`UPDATE dbo.Coupons SET UsedCount += 1 WHERE TenantId = @tid AND Id = @id${force ? '' : ' AND (UsageCap IS NULL OR UsedCount < UsageCap)'}`, { id });

@@ -1,0 +1,22 @@
+import { z } from 'zod';
+import { badRequest } from '../../shared/errors';
+import { parseCsv } from '../../shared/csv';
+import { amount, day, defineRoutes, id, optText, rowVer, text } from '../../shared/http';
+import * as repo from './customers.repo';
+import * as svc from './customers.service';
+export const { router, route } = defineRoutes('/customers');
+export const channel = z.enum(['EMAIL', 'SMS', 'WHATSAPP']);
+const optEmail = z.union([z.literal(''), z.string().trim().email('Enter a valid email').max(200)]).nullish().transform((v) => (v === undefined ? undefined : v || null));
+const optDay = z.union([z.literal(''), day]).nullish().transform((v) => (v === undefined ? undefined : v || null));
+const customer = z.object({ name: text(160), phone: optText(30), email: optEmail, taxRegNo: optText(40), birthDate: optDay, anniversary: optDay, tags: z.array(text(40)).max(20).optional(), source: z.enum(['STORE', 'POS', 'ONLINE', 'REFERRAL', 'IMPORT', 'OTHER']).optional(), notes: optText(2000), taxExempt: z.boolean().optional(), exemptCertificate: optText(60), exemptUntil: optDay, homeStoreId: id.nullish(),
+  addresses: z.array(z.object({ label: optText(40), address: text(400), city: optText(80), region: optText(60), postalCode: optText(20), countryCode: optText(2) })).max(10).optional(), consents: z.array(z.object({ channel, granted: z.boolean() })).max(3).optional(), confirmDuplicate: z.boolean().optional() });
+route({ method: 'get', path: '/', tag: 'Customers', summary: 'Customers', perm: 'customers.read', list: true, query: z.object({ status: z.enum(['ACTIVE', 'INACTIVE', 'BLOCKED']).optional(), groupId: id.optional(), tag: z.string().max(40).optional() }), handler: ({ db, query }) => repo.list(db, query) });
+route({ method: 'get', path: '/lookup', tag: 'Customers', summary: 'Find a customer at the till by phone, name or code', perm: ['pos.sell', 'customers.read', 'orders.write'], query: z.object({ q: z.string().trim().min(2).max(60) }), handler: ({ db, query }) => repo.lookup(db, query.q) });
+route({ method: 'post', path: '/', tag: 'Customers', summary: 'Add a customer', perm: 'customers.write', status: 201, body: customer, handler: ({ db, body }) => svc.create(db, body) });
+route({ method: 'post', path: '/import', tag: 'Customers', summary: 'Import customers from CSV', perm: 'customers.write', body: z.object({ csv: z.string().min(1).max(1_500_000), dryRun: z.boolean().default(true) }), handler: ({ db, body }) => { const rows = parseCsv(body.csv); if (!rows.length || rows.length > 5000) throw badRequest('Import between 1 and 5,000 rows'); return svc.importCustomers(db, rows, body.dryRun); } });
+route({ method: 'get', path: '/:id', tag: 'Customers', summary: 'One customer', perm: 'customers.read', handler: ({ db, params }) => svc.detail(db, params.id) });
+route({ method: 'patch', path: '/:id', tag: 'Customers', summary: 'Edit a customer', perm: 'customers.write', body: customer.partial().extend({ status: z.enum(['ACTIVE', 'INACTIVE', 'BLOCKED']).optional(), rowVer }), handler: ({ db, params, body }) => svc.update(db, params.id, body) });
+route({ method: 'put', path: '/:id/credit-limit', tag: 'Customers', summary: 'Set how much a customer may owe', perm: 'finance.post', body: z.object({ creditLimit: amount }), handler: async ({ db, params, body }) => { const c = await db.get('Customers', params.id, 'Customer'); await db.update('Customers', params.id, { CreditLimit: body.creditLimit }); await db.audit('CREDIT_LIMIT', 'Customers', params.id, { before: { creditLimit: c.creditLimit }, after: body }); } });
+route({ method: 'get', path: '/:id/notes', tag: 'Customers', summary: 'Notes', perm: 'customers.read', handler: ({ db, params }) => repo.notes(db, params.id) });
+route({ method: 'post', path: '/:id/notes', tag: 'Customers', summary: 'Add a note', perm: 'customers.write', status: 201, body: z.object({ body: text(2000) }), handler: ({ db, params, body }) => svc.addNote(db, params.id, body.body) });
+route({ method: 'get', path: '/:id/consents', tag: 'Customers', summary: 'Consent history', perm: 'customers.read', handler: ({ db, params }) => repo.consentHistory(db, params.id) });

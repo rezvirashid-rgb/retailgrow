@@ -2,11 +2,39 @@
 
 ## Context
 
-The system design PDF (21 Nov 2026, 22 pages) specifies a multi-tenant retail platform: CRM, POS, catalog, inventory, purchasing, finance, marketing, analytics and SaaS administration. `retailgrow` is empty (no commits), so this is a from-scratch build.
+The system design PDF (21 Nov 2026, 22 pages) specifies a multi-tenant retail platform: CRM, POS, catalog, inventory, purchasing, finance, marketing, analytics and SaaS administration. `retailgrow` started empty, so this is a from-scratch build.
 
 You asked for every feature, with me resolving the open points. You then set the launch countries: **Bangladesh (BDT), Nepal (NPR) and the United States (USD), with more countries addable.** This replaces the India/GST/₹ setup in the PDF's mockup.
 
 The plan covers all four PDF phases (0–3) in the PDF's order, because that order proves stock and money are correct before marketing is built on top.
+
+## Where the build stands, and how it resumes (22 Dec 2026)
+
+You said "start again" after an interruption. I read that as **resume**, not discard. The finished work is kept, and the approved scope below is unchanged.
+
+| Part | State |
+|---|---|
+| Milestone 0, server | Done and pushed (`6f4f613`). 18 integration tests pass on real SQL Server, including at pool size 1; 20 tax and pricing tests pass |
+| Milestone 0, web app shell and sign-in screens | Not started |
+| Milestone 0, Docker and CI files | Written, never run |
+| Milestone 1, catalog | Written, not committed: `server/src/modules/catalog/`. Three small type errors left, no tests yet |
+| Milestone 1, customers, coupons, stock screens' API | Not started |
+| Milestones 2–8 | Not started |
+
+**Next steps, in order**
+1. Restart Docker, SQL Server (`-T11042`) and Redis; the container was restarted and they are down. Rerun the existing tests to confirm nothing was lost.
+2. Fix the catalog type errors, then finish the Milestone 1 API: coupons, customers with duplicate matching, warehouses, stock adjustments and opening stock. Pass its gate, commit and push.
+3. Build the server side of Milestones 2–7 in order, each passing its gate before the next starts.
+4. Build the web app: shell and shared components first, then the screens for each milestone. This departs from the original order. The gates mostly test stock and money on the server, and settling the API first avoids reworking screens. **There is nothing to click until this step.**
+5. Milestone 8 hardening, then the browser tests and screenshots for all three countries.
+
+**Reuse, do not rebuild**
+- `withTenant` / `Uow` in `server/src/shared/uow.ts` for all database access; `defineRoutes` in `server/src/shared/http.ts` for every endpoint. PIN checks and network calls go in a route's `before` step, never inside a transaction.
+- `moveStock` and `receiveCost` in `modules/inventory/stock.service.ts` are the only way stock changes; `post` in `modules/finance/posting.service.ts` is the only way money reaches the ledger.
+- `priceCart` and `computeTax` in `shared/src` for all pricing, on the server and in the offline POS.
+- `shop()` and `client()` in `server/tests/kit.ts` for integration tests.
+
+I update `docs/PROGRESS.md` and push at each milestone. A scheduled check-in every two hours resumes the build after a usage limit; I delete it when the work is finished.
 
 ## Decisions on the PDF's open questions (section 20)
 
@@ -142,7 +170,7 @@ Each ends with passing tests and a commit. A milestone does not start until the 
 - **Load:** 50 concurrent cashiers; target p95 checkout under 500 ms.
 - **Recovery:** back up, restore to a new database, rerun reconciliation.
 
-**Environment risk:** Microsoft's container registry and package index respond from here, but I have not yet pulled or started SQL Server. If the 2022 image fails, I use the SQL Server 2025 package for Ubuntu 24.04. If neither runs, I stop and tell you rather than switch databases.
+**Environment risk:** resolved. SQL Server 2022 runs here, and Row-Level Security, append-only ledger tables and connection pooling were proven to work together.
 
 **Git:** commits go to `claude/peaceful-gauss-kw4m5r`. No pull request unless you ask.
 

@@ -44,7 +44,7 @@ const rate = z.object({ countryCode: country, taxCode: z.string().min(1).max(30)
 /** A new rate ends the one it replaces the day before it starts; past invoices keep the rate they were issued with. */
 const addRate = async (db: any, b: z.infer<typeof rate>) => {
   if (b.taxCode !== '*' && !(await countries.taxCodes(db, b.countryCode)).some((c) => c.code === b.taxCode)) throw rule('UNKNOWN_TAX_CODE', `Tax code ${b.taxCode} does not exist in ${b.countryCode}`);
-  await countries.closeRates(db, { country: b.countryCode, taxCode: b.taxCode, component: b.component, jurisdiction: b.jurisdiction, scope: b.scope, priceAbove: b.priceAbove, priceUpTo: b.priceUpTo, from: b.effectiveFrom });
+  await countries.closeRates(db, { country: b.countryCode, taxCode: b.taxCode, component: b.component, jurisdiction: b.jurisdiction ?? null, scope: b.scope, priceAbove: b.priceAbove, priceUpTo: b.priceUpTo, from: b.effectiveFrom });
   const i = await db.insert('TaxRates', { CountryCode: b.countryCode, TaxCode: b.taxCode, Component: b.component, Label: b.label, Rate: b.rate, Scope: b.scope, Jurisdiction: b.jurisdiction, Sequence: b.sequence, Compound: b.compound, PriceAbove: b.priceAbove, PriceUpTo: b.priceUpTo, EffectiveFrom: b.effectiveFrom });
   await db.audit('CREATE', 'TaxRates', i, { after: b }); return i as number;
 };

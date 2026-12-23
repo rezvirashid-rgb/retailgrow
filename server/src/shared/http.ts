@@ -18,7 +18,8 @@ export const quantity = z.union([z.string(), z.number()]).transform((v) => Strin
 export const quantity0 = z.union([z.string(), z.number()]).transform((v) => String(v).trim()).refine((v) => /^\d{1,8}(\.\d{1,3})?$/.test(v), 'Enter a valid quantity');
 export const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD').refine((v) => !Number.isNaN(Date.parse(v)), 'Invalid date');
 export const text = (max: number) => z.string().trim().min(1, 'Required').max(max);
-export const optText = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
+/** Empty text clears the field; a missing field is left alone, so partial updates never wipe data. */
+export const optText = (max: number) => z.string().trim().max(max).nullish().transform((v) => (v === undefined ? undefined : v || null));
 export const rowVer = z.string().regex(/^[0-9a-f]{16}$/i).nullish();
 
 type Out<S> = S extends ZodType<infer O> ? O : undefined;

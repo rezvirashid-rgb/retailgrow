@@ -6,7 +6,9 @@ import { closePools } from '../src/config/db';
 import { platformCtx } from '../src/middleware/auth';
 import { provision, type ProvisionInput } from '../src/modules/platform/platform.service';
 import { systemCtx } from '../src/shared/context';
-import { withTenant, type Uow } from '../src/shared/uow';
+import { withPlatform, withTenant, type Uow } from '../src/shared/uow';
+import { hashPassword } from '../src/shared/crypto';
+import { upsertAdmin } from '../src/modules/platform/platform.repo';
 
 let server: Server; export let base = '';
 beforeAll(async () => { server = createApp().listen(0); await new Promise((r) => server.once('listening', r)); base = `http://127.0.0.1:${(server.address() as any).port}/api/v1`; });
@@ -49,3 +51,28 @@ export async function shop(country = 'BD', over: Partial<ProvisionInput> = {}) {
     } };
 }
 export type Shop = Awaited<ReturnType<typeof shop>>;
+/** Adds a product and, optionally, opening stock. Returns the first variant id. */
+export async function product(s: Shop, o: { title?: string; price?: string; cost?: string; stock?: string; taxCode?: string; country?: string; variants?: any[]; trackStock?: boolean } = {}) {
+  const cats = await s.api.get('/categories'), categoryId = cats[0]?.id ?? (await s.api.post('/categories', { name: 'General' })).id, sku = `S-${uid()}`;
+  const p = await s.api.post('/products', { title: o.title ?? `Item ${sku}`, categoryId, trackStock: o.trackStock, taxCodes: o.taxCode ? [{ countryCode: o.country ?? 'BD', taxCode: o.taxCode }] : undefined, allowLowMargin: true, variants: o.variants ?? [{ sku, barcode: `B${sku}`, price: o.price ?? '100' }] });
+  const full = await s.api.get(`/products/${p.id}`), variantId = full.variants[0].id as number;
+  if (o.stock) await s.api.post('/stock/adjustments', { warehouseId: s.warehouseId, type: 'OPENING', note: 'Opening', lines: full.variants.map((v: any) => ({ variantId: v.id, quantity: o.stock, unitCost: o.cost ?? '50' })) });
+  return { productId: p.id as number, categoryId: categoryId as number, variantId, variants: full.variants as any[], sku: full.variants[0].sku as string, barcode: full.variants[0].barcode as string };
+}
+/** Balances match the ledger, inventory in the books matches stock value, and every journal balances. */
+export async function healthy(s: Shop) {
+  const r = await s.api.get('/stock/reconcile');
+  if (!r.ok) throw new Error(`stock does not reconcile: ${JSON.stringify(r)}`);
+  const bad = await s.db((db) => db.q(`SELECT EntryId FROM dbo.JournalLines WHERE TenantId = @tid GROUP BY EntryId HAVING SUM(Debit) <> SUM(Credit)`));
+  if (bad.length) throw new Error('unbalanced journal');
+}
+/** Net debit balance of a system account. */
+export const account = (s: Shop, key: string, entityId = s.entityId) => s.db(async (db) => Number((await db.one(`SELECT ISNULL(SUM(l.Debit - l.Credit), 0) v FROM dbo.JournalLines l JOIN dbo.Accounts a ON a.TenantId = l.TenantId AND a.Id = l.AccountId WHERE l.TenantId = @tid AND a.SystemKey = @k AND a.LegalEntityId = @e`, { k: key, e: entityId }))!.v));
+export const onHand = (s: Shop, variantId: number, bucket = 'OnHand', warehouseId = s.warehouseId) => s.db(async (db) => Number((await db.one(`SELECT ${bucket} v FROM dbo.StockBalances WHERE TenantId = @tid AND WarehouseId = @w AND VariantId = @v`, { w: warehouseId, v: variantId }))?.v ?? 0));
+/** A super-admin client. */
+export async function platformClient() {
+  const email = `root-${uid()}@example.test`;
+  await withPlatform(platformCtx(null, 'Test', 'test-setup', null), async (db) => upsertAdmin(db, email, 'Root', await hashPassword(PASSWORD)));
+  const r = await call('POST', '/platform/login', { body: { email, password: PASSWORD } });
+  return client(r.data.accessToken);
+}

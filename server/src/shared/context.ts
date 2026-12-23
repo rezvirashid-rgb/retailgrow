@@ -1,5 +1,5 @@
 import type { Permission } from '@rf/shared';
-import { forbidden } from './errors';
+import { badRequest, forbidden } from './errors';
 
 export interface Ctx {
   tenantId: number;
@@ -30,4 +30,9 @@ export function storesFor(ctx: Ctx, perm: Permission): number[] | null {
   if (unrestricted(ctx)) return null;
   const s = ctx.perms.get(perm);
   return s === 'ALL' ? null : s ?? [];
+}
+/** The store chosen for this request. */
+export function storeOf(ctx: Ctx): number {
+  if (!ctx.storeId) throw badRequest('Choose a store first');
+  return ctx.storeId;
 }
