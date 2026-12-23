@@ -1,4 +1,5 @@
 import { D, formatMoney, type InvoiceDocument } from '@rf/shared';
+import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { dayLabel } from '@/utils/format';
@@ -55,12 +56,13 @@ export function InvoicePage({ document: d, label }: PrintCopy) {
     </article>
   );
 }
-/** Sends one document to the printer without leaving the page. */
-export function printCopy(copy: PrintCopy, size: 'receipt' | 'page') {
+export const printCopy = (copy: PrintCopy, size: 'receipt' | 'page') => printNode(size === 'receipt' ? <Receipt {...copy} /> : <InvoicePage {...copy} />, size);
+/** Sends something to the printer without leaving the page. */
+export function printNode(node: ReactNode, size: 'receipt' | 'page' | 'label') {
   const host = Object.assign(document.createElement('div'), { className: 'print-root' }), style = document.createElement('style'), root = createRoot(host);
-  style.textContent = size === 'receipt' ? '@page { size: 80mm auto; margin: 3mm; }' : '@page { size: A4; margin: 12mm; }';
+  style.textContent = `@page { ${{ receipt: 'size: 80mm auto; margin: 3mm', page: 'size: A4; margin: 12mm', label: 'size: A4; margin: 8mm' }[size]} }`;
   document.head.append(style); document.body.append(host);
-  flushSync(() => root.render(size === 'receipt' ? <Receipt {...copy} /> : <InvoicePage {...copy} />));
+  flushSync(() => root.render(node));
   const done = () => { removeEventListener('afterprint', done); root.unmount(); host.remove(); style.remove(); };
   addEventListener('afterprint', done); window.print();
 }

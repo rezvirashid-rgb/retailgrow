@@ -2,6 +2,7 @@ import { addDays, businessDate, D } from '@rf/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { CircleCheckBig, Receipt } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { useSession } from '@/app/session';
 import { Weave } from '@/components/brand';
 import { Bars, ChartCard, Delta, Legend, Metric, Shares, Trend } from '@/components/charts';
@@ -20,11 +21,13 @@ interface Data {
 }
 const PERIODS = { today: ['Today', 1], '7': ['Last 7 days', 7], '30': ['Last 30 days', 30], '90': ['Last 90 days', 90], month: ['This month', 0] } as const;
 const WAITING: Record<string, [one: string, many: string]> = { breachedComplaints: ['complaint past its deadline', 'complaints past their deadline'], returns: ['return to approve', 'returns to approve'], expenses: ['expense to approve', 'expenses to approve'], purchaseOrders: ['purchase order to approve', 'purchase orders to approve'], supplierInvoices: ['supplier invoice on hold', 'supplier invoices on hold'], orders: ['order to pack or send', 'orders to pack or send'], complaints: ['open complaint', 'open complaints'], followUps: ['follow-up due from you', 'follow-ups due from you'], openShifts: ['till shift open', 'till shifts open'] };
+/** Where each waiting item is dealt with. */
+const WAITING_AT: Record<string, string> = { returns: '/returns?status=PENDING', orders: '/orders', openShifts: '/shifts?status=OPEN' };
 /** Colour belongs to the payment method, not to its rank, so it stays the same when the period or store changes. */
 const TENDER_COLOR: Record<string, string> = { CASH: 'var(--series-1)', CARD: 'var(--series-3)', BKASH: 'var(--series-5)', NAGAD: 'var(--series-2)', ESEWA: 'var(--series-7)', KHALTI: 'var(--series-8)', FONEPAY: 'var(--series-5)', SSLCOMMERZ: 'var(--series-6)' };
 
 export function Dashboard() {
-  const { me, store, storeId, currency } = useSession(), [period, setPeriod] = useState<keyof typeof PERIODS>('30'), [code, setCode] = useState('');
+  const { me, store, storeId, currency, can } = useSession(), go = useNavigate(), [period, setPeriod] = useState<keyof typeof PERIODS>('30'), [code, setCode] = useState('');
   const to = businessDate(new Date(), store.timezone), from = period === 'month' ? `${to.slice(0, 8)}01` : addDays(to, 1 - PERIODS[period][1]);
   const q = useQuery({ queryKey: ['dashboard', from, to, storeId], queryFn: ({ signal }) => api.get<Data>('/dashboard', { from, to, storeId }, signal), placeholderData: keepPreviousData, refetchInterval: 120_000 });
   const d = q.data, codes = [...new Set([...(d?.sales?.totals ?? []), ...(d?.stock ?? [])].map((t) => t.currencyCode))], cur = codes.includes(code) ? code : codes.includes(store.currencyCode) ? store.currencyCode : codes[0] ?? store.currencyCode, fmt = currency(cur);
@@ -67,10 +70,10 @@ export function Dashboard() {
             <Card className="xl:col-span-4" title="Best sellers" note="Sales before tax">{mine(d.sales.topProducts).length ? <Bars rows={mine(d.sales.topProducts).map((x) => ({ label: x.label, value: Number(x.net), text: moneyShort(x.net, fmt), note: `${count(x.units)} sold` }))} /> : <p className="text-soft">Nothing sold in this period.</p>}</Card>
           </>}
           <div className="grid content-start gap-4 xl:col-span-4">
-            <Card title="Waiting for you">{waiting.length ? <ul className="divide-y divide-line">{waiting.map(([k, n]) => <li key={k} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"><span className="num grid h-7 min-w-7 place-items-center rounded-md bg-accent-soft px-1.5 font-bold text-accent-text">{n}</span>{WAITING[k][n === 1 ? 0 : 1]}</li>)}</ul> : <p className="flex items-center gap-2.5 text-soft"><CircleCheckBig className="size-4 text-good-text" aria-hidden />Nothing needs your attention.</p>}</Card>
+            <Card title="Waiting for you">{waiting.length ? <ul className="divide-y divide-line">{waiting.map(([k, n]) => <li key={k} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"><span className="num grid h-7 min-w-7 place-items-center rounded-md bg-accent-soft px-1.5 font-bold text-accent-text">{n}</span>{WAITING_AT[k] ? <Link to={WAITING_AT[k]} className="flex-1 hover:underline">{WAITING[k][n === 1 ? 0 : 1]}</Link> : WAITING[k][n === 1 ? 0 : 1]}</li>)}</ul> : <p className="flex items-center gap-2.5 text-soft"><CircleCheckBig className="size-4 text-good-text" aria-hidden />Nothing needs your attention.</p>}</Card>
             {stock && <Card title="Stock" actions={stock.outOfStock > 0 ? <Badge tone="bad" dot>{stock.outOfStock} out of stock</Badge> : <Badge tone="good" dot>All in stock</Badge>}><dl className="space-y-2.5">{([stock.value !== undefined && ['Value at cost', moneyShort(stock.value, fmt)], ['Units on hand', count(stock.units)], ['Running low', count(stock.lowStock)]] as (false | [string, string])[]).filter((x) => !!x).map(([k, v]) => <div key={k} className="flex justify-between gap-4"><dt className="text-soft">{k}</dt><dd className="num font-semibold">{v}</dd></div>)}</dl></Card>}
           </div>
-          {d.sales && <Card flush className="xl:col-span-12" title="Latest sales"><DataTable label="Latest sales" rows={d.sales.recent} rowKey={(r) => r.id} empty={<Empty icon={Receipt} title="No sales yet" />} columns={[
+          {d.sales && <Card flush className="xl:col-span-12" title="Latest sales"><DataTable label="Latest sales" rows={d.sales.recent} rowKey={(r) => r.id} onOpen={can('sales.read') ? (r) => void go(`/sales/${r.id}`) : undefined} empty={<Empty icon={Receipt} title="No sales yet" />} columns={[
             { key: 'number', header: 'Invoice', cell: (r) => <span className="num font-semibold">{r.number}</span> }, { key: 'customer', header: 'Customer', cell: (r) => r.customerName ?? <span className="text-faint">Walk-in</span> }, { key: 'at', header: 'Sold', cell: (r) => <span className="num whitespace-nowrap text-soft">{dateTime(r.soldAt, me.stores.find((s) => s.id === r.storeId)?.timezone)}</span> }, { key: 'by', header: 'Cashier', cell: (r) => <span className="text-soft">{r.cashierName}</span> }, { key: 'status', header: 'Status', cell: (r) => <Status value={r.status} /> }, { key: 'total', header: 'Total', align: 'right', cell: (r) => <span className="font-semibold">{money(r.total, currency(r.currencyCode))}</span> }]} /></Card>}
         </div>
       )}

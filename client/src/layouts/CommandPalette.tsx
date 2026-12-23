@@ -9,7 +9,7 @@ import { useMenu } from './AppShell';
 
 interface Hit { type: string; id: number; title: string; detail: string | null }
 /** Where each kind of record opens. A kind without a page yet is left out of the results. */
-export const RECORD_PATH: Record<string, (h: Hit) => string> = {};
+export const RECORD_PATH: Record<string, (h: Hit) => string> = { INVOICE: (h) => `/sales/${h.id}`, ORDER: (h) => `/orders/${h.id}` };
 /** Ctrl K: jump to a page or find a record without leaving the keyboard. */
 export function CommandPalette({ onClose }: { onClose: () => void }) {
   const go = useNavigate(), menu = useMenu(), [text, setText] = useState(''), [at, setAt] = useState(0), ref = useRef<HTMLDialogElement>(null), q = useDeferredValue(text.trim());

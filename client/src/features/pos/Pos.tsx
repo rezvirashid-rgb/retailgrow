@@ -2,7 +2,7 @@ import { D } from '@rf/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Barcode, ChevronRight, Minus, PauseCircle, Percent, Plus, ReceiptText, ScanLine, ShoppingBag, UserRound, WifiOff, X } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useSession, type Store } from '@/app/session';
 import { Mark } from '@/components/brand';
 import { toast } from '@/components/overlay';
@@ -11,25 +11,22 @@ import { api, ApiError } from '@/services/api';
 import { cx } from '@/utils/cx';
 import { count, money } from '@/utils/format';
 import { cartRequest, useCart, type Cart, type Discount, type Line, type Sellable } from './cart';
-import { BuyerDialog, CustomerDialog, DiscountDialog, HeldDialog, LineDialog } from './dialogs';
+import { BuyerDialog, CustomerDialog, DiscountDialog, HeldDialog, LineDialog, OrderDialog } from './dialogs';
 import { Payment } from './Payment';
+import { useTill, type Terminal } from './till';
 import { OpenShift, ShiftDialog, type Shift } from './Shift';
 
 export interface Quote {
   currency: string; items: { variantId: number; quantity: string; listPrice: string; unitPrice: string; available: string | null; discount: string; tax: string; total: string }[]; offers: { id: number; code: string; name: string; amount: string }[];
   subtotal: string; discount: string; tax: string; taxSummary: { label: string; rate: string; amount: string }[]; roundOff: string; total: string; cashTotal: string; needsApproval: string[]; exempt: boolean; buyerDetailsRequired: boolean;
 }
-interface Terminal { id: number; code: string; name: string; status: string }
 interface Category { id: number; name: string; parentId: number | null; productCount: number; path: string }
 const online = (l: () => void) => { addEventListener('online', l); addEventListener('offline', l); return () => { removeEventListener('online', l); removeEventListener('offline', l); }; };
 
 /** Everything a till needs before the first sale: a store, a terminal and an open shift. */
 export function Pos() {
   const { me, storeId, setStoreId, can } = useSession(), sellIn = me.stores.filter((s) => can('pos.sell', s.id)), store = sellIn.find((s) => s.id === storeId);
-  const [tills, setTills] = useState<Record<string, number>>(() => { try { return JSON.parse(localStorage.getItem('rf.tills') ?? '{}'); } catch { return {}; } });
-  const terminals = useQuery({ queryKey: ['terminals', store?.id], queryFn: () => api.get<Terminal[]>('/terminals', { storeId: store!.id }), enabled: !!store }), usable = terminals.data?.filter((t) => t.status === 'ACTIVE');
-  const till = usable?.find((t) => t.id === tills[store!.id]) ?? (usable?.length === 1 ? usable[0] : undefined);
-  const pick = (id: number | null) => { const { [store!.id]: _, ...rest } = tills, next = id ? { ...rest, [store!.id]: id } : rest; localStorage.setItem('rf.tills', JSON.stringify(next)); setTills(next); };
+  const { query: terminals, usable, till, pick } = useTill(store?.id);
   const shift = useQuery({ queryKey: ['shift', till?.id], queryFn: () => api.get<Shift | null>('/shifts/current', { terminalId: till!.id }), enabled: !!till });
   if (!sellIn.length) return <Setup title="You cannot sell"><p className="text-soft">Your role does not include selling. Ask an administrator to check your access.</p></Setup>;
   if (!store) return <Setup title="Which store are you in?"><Choices items={sellIn.map((s) => ({ id: s.id, title: s.name, note: `${s.country.name}, ${s.currencyCode}` }))} onPick={setStoreId} /></Setup>;
@@ -47,10 +44,10 @@ export function Pos() {
 const Setup = ({ title, note, children }: { title: string; note?: string; children: ReactNode }) => <main className="grid min-h-dvh place-items-center bg-plane p-4"><div className="w-full max-w-sm"><Mark className="mb-5 size-10" /><h1 className="font-display text-2xl font-semibold tracking-[-0.025em]">{title}</h1>{note && <p className="mt-1 text-soft">{note}</p>}<div className="card mt-5 p-5">{children}</div><LinkButton to="/" variant="quiet" icon={ArrowLeft} className="mt-4">Back to the dashboard</LinkButton></div></main>;
 const Choices = ({ items, onPick }: { items: { id: number; title: string; note: string }[]; onPick: (id: number) => void }) => <ul className="-m-2">{items.map((i) => <li key={i.id}><button type="button" onClick={() => onPick(i.id)} className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-hover"><span className="flex-1"><span className="block font-semibold">{i.title}</span><span className="block text-xs text-soft">{i.note}</span></span><ChevronRight className="size-4 text-faint" aria-hidden /></button></li>)}</ul>;
 
-type Open = 'customer' | 'discount' | 'buyer' | 'held' | 'shift' | 'pay' | { line: number } | null;
+type Open = 'order' | 'customer' | 'discount' | 'buyer' | 'held' | 'shift' | 'pay' | { line: number } | null;
 const discountText = (d: Discount, store: Store) => (d.type === 'PERCENT' ? `${Number(d.value)}% off` : `${money(d.value, store.country.currency)} off`);
 function Sell({ store, till, shift }: { store: Store; till: Terminal; shift: Shift }) {
-  const { cart, add, edit, remove, change, replace, clear } = useCart(till.id), fmt = store.country.currency, [open, setOpen] = useState<Open>(null), [selected, setSelected] = useState(-1), [side, setSide] = useState(false);
+  const { can } = useSession(), go = useNavigate(), { cart, add, edit, remove, change, replace, clear } = useCart(till.id), fmt = store.country.currency, [open, setOpen] = useState<Open>(null), [selected, setSelected] = useState(-1), [side, setSide] = useState(false);
   const box = useRef<HTMLInputElement>(null), connected = useSyncExternalStore(online, () => navigator.onLine), body = useMemo(() => cartRequest(cart), [cart]), filled = cart.items.length > 0;
   const q = useQuery({ queryKey: ['quote', store.id, body], queryFn: () => api.post<Quote>('/sales/quote', body), enabled: filled, placeholderData: keepPreviousData, staleTime: 0, gcTime: 0, retry: (n, e) => n < 2 && e instanceof ApiError && (e.status === 0 || e.status >= 500) });
   const fresh = filled && !q.isPlaceholderData && !q.error && !!q.data, quote = filled && !q.error ? q.data : undefined, short = fresh ? cart.items.filter((i, n) => { const a = q.data!.items[n]?.available; return a != null && cart.items.filter((x) => x.variantId === i.variantId).reduce((s, x) => s + Number(x.quantity), 0) > Number(a); }) : [];
@@ -89,7 +86,7 @@ function Sell({ store, till, shift }: { store: Store; till: Terminal; shift: Shi
             : <Empty className="flex-1 justify-center" icon={ShoppingBag} title="Ready for the next sale">Scan a barcode, or choose an item.</Empty>}
           {filled && <div className="border-t border-line bg-sunken/60 px-4 pt-3 pb-4">
             {q.error && <div className="mb-3"><Alert tone="bad" action={cart.coupons.length && (q.error as ApiError).code === 'COUPON_REJECTED' ? <Button size="sm" onClick={() => change(() => ({ coupons: [] }))}>Remove coupons</Button> : <Button size="sm" onClick={() => void q.refetch()}>Try again</Button>}>{errorText(q.error)}</Alert></div>}
-            <div className="mb-2 flex flex-wrap gap-1.5"><Button size="sm" icon={Percent} onClick={() => setOpen('discount')}>Discount or coupon<Key k="F6" /></Button><Button size="sm" onClick={() => setOpen('buyer')}>{cart.buyer?.name ? `Invoice to ${cart.buyer.name}` : 'Buyer details'}</Button></div>
+            <div className="mb-2 flex flex-wrap gap-1.5"><Button size="sm" icon={Percent} onClick={() => setOpen('discount')}>Discount or coupon<Key k="F6" /></Button><Button size="sm" onClick={() => setOpen('buyer')}>{cart.buyer?.name ? `Invoice to ${cart.buyer.name}` : 'Buyer details'}</Button>{can('orders.write', store.id) && <Button size="sm" disabled={!fresh || short.length > 0} onClick={() => setOpen(cart.customer ? 'order' : 'customer')} title={cart.customer ? undefined : 'Choose the customer first'}>Save as order</Button>}</div>
             <dl className={cx('space-y-1 transition-opacity', q.isPlaceholderData && 'opacity-50')}>
               <Sum k="Subtotal" v={quote && money(quote.subtotal, fmt)} />
               {quote?.offers.map((o) => <Sum key={o.id} k={o.name} v={`− ${money(o.amount, fmt)}`} onRemove={cart.coupons.includes(o.code) ? () => change((c) => ({ coupons: c.coupons.filter((x) => x !== o.code) })) : undefined} />)}
@@ -107,6 +104,7 @@ function Sell({ store, till, shift }: { store: Store; till: Terminal; shift: Shi
       {open === 'customer' && <CustomerDialog onClose={done} onPick={(customer) => { change(() => ({ customer })); setOpen(null); }} />}
       {open === 'discount' && <DiscountDialog cart={cart} store={store} check={(c) => api.post('/sales/quote', cartRequest(c))} onSave={(p) => { change(() => p); setOpen(null); }} onClose={() => setOpen(null)} />}
       {open === 'buyer' && <BuyerDialog cart={cart} store={store} required={!!quote?.buyerDetailsRequired} onSave={(buyer) => { change(() => ({ buyer })); setOpen(null); }} onClose={() => setOpen(null)} />}
+      {open === 'order' && quote && <OrderDialog cart={cart} store={store} reasons={quote.needsApproval} onClose={() => setOpen(null)} onSaved={(id, number) => { clear(); done(); toast(`Order ${number} saved`); if (can('orders.read', store.id)) void go(`/orders/${id}`); }} />}
       {open === 'held' && <HeldDialog cart={cart} storeId={store.id} onClose={() => setOpen(null)} onHeld={() => { clear(); done(); }} onResume={(c: Cart) => { replace(c); done(); }} />}
       {open === 'shift' && <ShiftDialog shift={shift} store={store} onClose={() => setOpen(null)} />}
       {open === 'pay' && quote && <Payment cart={cart} quote={quote} store={store} terminalId={till.id} onClose={() => setOpen(null)} onSold={() => { clear(); done(); }} />}

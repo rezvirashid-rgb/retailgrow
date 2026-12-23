@@ -5,10 +5,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useSession, type Store, type Tender } from '@/app/session';
 import { printCopy, type PrintCopy } from '@/components/invoice';
 import { Dialog } from '@/components/overlay';
-import { Alert, Button, errorText, Field, IconButton, Input, Select } from '@/components/ui';
+import { Alert, Button, errorText, Field, IconButton, Input } from '@/components/ui';
 import { api, ApiError } from '@/services/api';
 import { cx } from '@/utils/cx';
 import { count, money } from '@/utils/format';
+import { ApprovalFields, noApprover } from './Approval';
 import { cartRequest, type Cart } from './cart';
 import type { Quote } from './Pos';
 
@@ -26,20 +27,20 @@ export function Payment({ cart, quote, store, terminalId, onClose, onSold }: { c
   const cashOnly = kind === 'CASH' && paid.every((p) => p.kind === 'CASH'), due = D(cashOnly ? quote.cashTotal : quote.total), left = due.minus(paid.reduce((a, p) => a.plus(p.amount), D(0)));
   const suggested = (kind === 'POINTS' && left.gt(member!.worth) ? D(member!.worth) : left).toFixed(fmt.decimals), [typed, setTyped] = useState<string | null>(null), amount = typed ?? suggested, [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [sold, setSold] = useState<Done | null>(null), input = useRef<HTMLInputElement>(null);
-  const [approver, setApprover] = useState(''), [pin, setPin] = useState(''), needs = quote.needsApproval, approvers = useQuery({ queryKey: ['approvers', store.id], queryFn: () => api.get<{ id: number; name: string }[]>('/auth/approvers', { perm: 'pos.approve' }), enabled: needs.length > 0 });
+  const [approver, setApprover] = useState(noApprover), needs = quote.needsApproval;
   const valid = /^\d{1,11}(\.\d{1,4})?$/.test(amount.trim()), now = valid ? D(amount) : D(0), covers = now.gte(left), change = now.minus(left);
   useEffect(() => { input.current?.select(); }, [method, paid.length]);
 
   async function finish(payments: Paid[], credit = false) {
     setBusy(true); setError(null);
     try {
-      const r = await api.post<Done>('/sales/checkout', { ...cartRequest(cart), terminalId, credit, payments: payments.map((p) => ({ method: p.method, amount: p.amount, reference: p.reference || null })), approval: needs.length ? { userId: Number(approver), pin } : undefined }, cart.key);
+      const r = await api.post<Done>('/sales/checkout', { ...cartRequest(cart), terminalId, credit, payments: payments.map((p) => ({ method: p.method, amount: p.amount, reference: p.reference || null })), approval: needs.length ? { userId: Number(approver.userId), pin: approver.pin } : undefined }, cart.key);
       setSold(r); for (const k of ['pos-items', 'dashboard', 'sales', 'stock', 'shift-report', 'loyalty']) void client.invalidateQueries({ queryKey: [k] });
-    } catch (e) { setError(e instanceof ApiError && e.code === 'IDEMPOTENCY_MISMATCH' ? 'An earlier try at this sale already went through. Check the sales register before you sell these items again.' : e instanceof ApiError && e.fields.length ? e.fields.map((f) => f.message).join('. ') : errorText(e)); setPin(''); } finally { setBusy(false); }
+    } catch (e) { setError(e instanceof ApiError && e.code === 'IDEMPOTENCY_MISMATCH' ? 'An earlier try at this sale already went through. Check the sales register before you sell these items again.' : e instanceof ApiError && e.fields.length ? e.fields.map((f) => f.message).join('. ') : errorText(e)); setApprover((a) => ({ ...a, pin: '' })); } finally { setBusy(false); }
   }
   function submit() {
     if (busy) return; if (!valid || now.lte(0) && left.gt(0)) return setError('Enter the amount paid');
-    if (needs.length && (!approver || !pin)) return setError('A supervisor must choose their name and enter their PIN');
+    if (needs.length && (!approver.userId || !approver.pin)) return setError('A supervisor must choose their name and enter their PIN');
     const next = { method, label: tenders.find((t) => t.code === method)!.label, kind, amount: now.toFixed(fmt.decimals), reference: reference.trim() }, all = [...paid, next].filter((p) => D(p.amount).gt(0));
     if (covers) return void finish(all);
     setPaid(all); setTyped(null); setReference(''); setError(null);
@@ -56,7 +57,7 @@ export function Payment({ cart, quote, store, terminalId, onClose, onSold }: { c
           {kind === 'CASH' ? <div><p className="mb-1.5 font-semibold">Quick amounts</p><div className="grid grid-cols-3 gap-2">{handOver(left.toNumber(), fmt.grouping === 'WESTERN').map((v) => <Button key={v} className="num h-12 min-w-0 px-1" onClick={() => { setTyped(String(v)); input.current?.focus(); }}>{formatMoney(v, { ...fmt, decimals: 0 }, { symbol: false })}</Button>)}</div></div> : kind !== 'POINTS' && <Input label="Reference" optional value={reference} maxLength={120} onChange={(e) => setReference(e.target.value)} hint="Approval or transaction number" />}
         </div>
         {kind === 'CASH' && change.gt(0) && <p className="mt-4 flex items-baseline justify-between rounded-lg bg-brand-soft px-4 py-3 text-brand-text"><span className="font-semibold">Change to give</span><span className="num text-2xl font-semibold">{show(change)}</span></p>}
-        {needs.length > 0 && <fieldset className="mt-5 rounded-lg border border-warn/50 bg-warn-soft/50 p-4"><legend className="px-1 font-semibold">Supervisor approval</legend><p className="mb-3 text-soft">{needs.join('. ')}.</p><div className="grid gap-4 sm:grid-cols-2"><Select label="Supervisor" value={approver} onChange={(e) => setApprover(e.target.value)}><option value="">Choose</option>{approvers.data?.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</Select><Input label="PIN" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} /></div></fieldset>}
+        <div className="mt-5 empty:hidden"><ApprovalFields reasons={needs} perm="pos.approve" storeId={store.id} value={approver} onChange={setApprover} /></div>
         {error && <div className="mt-4"><Alert tone="bad">{error}</Alert></div>}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           {cart.customer && can('pos.credit_sale', store.id) && left.gt(0) ? <Button variant="quiet" disabled={busy} onClick={() => void finish(paid, true)}>Put {show(left)} on {cart.customer.name.split(' ')[0]}’s account</Button> : <span />}

@@ -6,7 +6,8 @@ import { Dialog, toast } from '@/components/overlay';
 import { Alert, Button, Empty, errorText, Failed, Form, IconButton, Input, SearchBox, Segments, Skeleton, TextArea } from '@/components/ui';
 import { api, ApiError } from '@/services/api';
 import { ago, count, money } from '@/utils/format';
-import { emptyCart, type Buyer, type Cart, type CartCustomer, type Line } from './cart';
+import { ApprovalFields, noApprover } from './Approval';
+import { cartRequest, emptyCart, type Buyer, type Cart, type CartCustomer, type Line } from './cart';
 
 interface Found extends CartCustomer { code: string; email: string | null; taxExempt: boolean; status: string }
 const phoneLike = (s: string) => /^[+\d][\d\s-]{4,}$/.test(s);
@@ -86,6 +87,20 @@ export function HeldDialog({ cart, storeId, onResume, onHeld, onClose }: { cart:
       {full && <Form className="mb-5" onSubmit={async (v) => { const { key: _, ...rest } = cart; await api.post('/held-carts', { label: v.label.trim() || 'Held sale', cart: rest }); await client.invalidateQueries({ queryKey: ['held'] }); toast('Sale put on hold'); onHeld(); }}>{(b) => <div className="flex items-end gap-2"><Input className="flex-1" label="Hold this sale as" name="label" autoFocus maxLength={80} defaultValue={cart.customer?.name} placeholder="Blue jacket, back in 5 minutes" /><Button type="submit" variant="primary" icon={PauseCircle} busy={b}>Hold</Button></div>}</Form>}
       {list.error ? <Failed className="py-6" error={list.error} onRetry={() => void list.refetch()} /> : !list.data ? <Skeleton className="h-24" /> : !list.data.length ? <Empty className="py-6" icon={PauseCircle} title="Nothing on hold" /> : <ul className="divide-y divide-line">{list.data.map((h) => <li key={h.id} className="flex items-center gap-2 py-2.5"><span className="min-w-0 flex-1"><span className="block truncate font-semibold">{h.label}</span><span className="block text-xs text-soft">{count(h.cart.items.length)} {h.cart.items.length === 1 ? 'line' : 'lines'}, {h.userName}, {ago(h.createdAt)}</span></span><IconButton label={`Discard ${h.label}`} icon={Trash2} disabled={busy !== null} onClick={() => void take(h, false)} /><Button size="sm" disabled={full || busy !== null} busy={busy === h.id} onClick={() => void take(h, true)}>Resume</Button></li>)}</ul>}
       {full && !!list.data?.length && <p className="mt-3 text-xs text-faint">Finish or hold the current sale before resuming another.</p>}
+    </Dialog>
+  );
+}
+
+/** Reserves the cart's items for a named customer instead of selling them now. */
+export function OrderDialog({ cart, store, reasons, onSaved, onClose }: { cart: Cart; store: Store; reasons: string[]; onSaved: (id: number, number: string) => void; onClose: () => void }) {
+  const [how, setHow] = useState<'PICKUP' | 'DELIVERY'>('PICKUP'), [approver, setApprover] = useState(noApprover);
+  return (
+    <Dialog open size="sm" title="Save as order" onClose={onClose}>
+      <Form onSubmit={async (v) => { const r = await api.post<{ id: number; number: string }>('/orders', { ...cartRequest(cart), fulfilment: how, address: how === 'DELIVERY' ? v.address : null, contactPhone: v.contactPhone || null, promisedAt: v.promisedAt || null, note: v.note || null, approval: reasons.length && approver.userId ? { userId: Number(approver.userId), pin: approver.pin } : undefined }, cart.key); onSaved(r.id, r.number); }}>{(busy) => <>
+        <p className="text-soft">The items are held for {cart.customer?.name}. You can take a deposit on the order.</p>
+        <Segments label="How it reaches the customer" value={how} onChange={setHow} options={[{ value: 'PICKUP', label: 'Pickup' }, { value: 'DELIVERY', label: 'Delivery' }]} />
+        {how === 'DELIVERY' && <TextArea label="Delivery address" name="address" required maxLength={400} autoFocus />}<div className="grid grid-cols-2 gap-4"><Input label="Phone" name="contactPhone" optional defaultValue={cart.customer?.phone ?? ''} /><Input label="Promised for" name="promisedAt" type="date" optional /></div><TextArea label="Note" name="note" optional maxLength={500} />
+        <ApprovalFields reasons={reasons} perm="pos.approve" storeId={store.id} value={approver} onChange={setApprover} /><Button type="submit" variant="primary" busy={busy} className="w-full">Save order</Button></>}</Form>
     </Dialog>
   );
 }
