@@ -1,3 +1,4 @@
+import { Unsaved } from '@/components/unsaved';
 import { OfflineSync } from '@/features/pos/use-offline';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Check, CheckCheck, ChevronDown, ChevronsUpDown, Clock, LogOut, Menu as MenuIcon, Monitor, Moon, Search, Store as StoreIcon, Sun, UserRound, X } from 'lucide-react';
@@ -54,11 +55,12 @@ function Frame() {
         <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-transparent bg-plane/85 px-4 backdrop-blur-md sm:px-8">
           <IconButton className="lg:hidden" label="Open menu" icon={MenuIcon} onClick={() => setNav(true)} />
           <StorePicker />
-          <button type="button" onClick={() => setFinding(true)} className="ml-auto flex h-10 items-center gap-2 rounded-md border border-line bg-surface pr-1.5 pl-3 text-faint transition-colors hover:border-line-strong hover:text-soft sm:w-64" aria-label="Search">
-            <Search className="size-4" aria-hidden /><span className="max-sm:hidden">Search</span><kbd className="ml-auto rounded border border-line bg-sunken px-1.5 font-sans text-2xs font-semibold max-sm:hidden">{/Mac|iP/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd>
+          <button type="button" onClick={() => setFinding(true)} className="ml-auto flex h-10 items-center gap-2 rounded-md border border-line bg-surface pr-1.5 pl-3 text-faint transition-colors hover:border-line-strong hover:text-soft sm:w-64">
+            <Search className="size-4" aria-hidden /><span className="max-sm:sr-only">Search</span><kbd className="ml-auto rounded border border-line bg-sunken px-1.5 font-sans text-2xs font-semibold max-sm:hidden">{/Mac|iP/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd>
           </button>
           <Notifications />
         </header>
+        <Unsaved />
         <main id="content" tabIndex={-1} className="mx-auto w-full max-w-[88rem] flex-1 px-4 pt-4 pb-16 outline-none sm:px-8">{allowed ? <Outlet /> : first ? <Navigate to={first} replace /> : <Empty className="py-24" title="Nothing to open yet">Your role has no pages. Ask an administrator to check your access.</Empty>}</main>
       </div>
       {finding && <CommandPalette onClose={() => setFinding(false)} />}

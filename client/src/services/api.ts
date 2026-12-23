@@ -1,3 +1,4 @@
+import { setUnsaved } from './unsaved';
 /** The one place that talks to the server. Keeps the access token in memory only, and renews it before or after it lapses. */
 import { reachable } from './connection';
 
@@ -67,7 +68,12 @@ export function recall<T>(key: string): { v: T } | null { try { const x = JSON.p
 export const forget = () => { for (const k of Object.keys(localStorage)) if (k.startsWith('rf.keep.')) localStorage.removeItem(k); };
 type Query = Record<string, string | number | boolean | null | undefined>;
 export const qs = (q?: Query) => { const s = new URLSearchParams(); for (const k in q) if (q[k] !== undefined && q[k] !== null && q[k] !== '') s.set(k, String(q[k])); const t = s.toString(); return t ? `?${t}` : ''; };
-const json = async <T>(m: string, p: string, b?: unknown, o?: { headers?: Record<string, string>; signal?: AbortSignal; wait?: number }): Promise<T> => (await unwrap(await send(m, p, b, o))).data;
+const json = async <T>(m: string, p: string, b?: unknown, o?: { headers?: Record<string, string>; signal?: AbortSignal; wait?: number }): Promise<T> => {
+  const reply = await unwrap(await send(m, p, b, o));
+  // Saved: nothing typed is at risk any more. Uploading a picture or asking for a preview saves nothing.
+  if (m !== 'GET' && !/preview|quote|\/files/.test(p)) setUnsaved(false);
+  return reply.data;
+};
 export const api = {
   get: <T = any>(path: string, query?: Query, signal?: AbortSignal) => json<T>('GET', path + qs(query), undefined, { signal }),
   list: async <T = any>(path: string, query?: Query, signal?: AbortSignal): Promise<Reply<T[]>> => unwrap(await send('GET', path + qs(query), undefined, { signal })),
