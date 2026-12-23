@@ -7,7 +7,7 @@ import * as repo from './posting.repo';
 export const CHART: { code: string; name: string; type: string; key: string }[] = [
   ['1000', 'Cash in drawers', 'ASSET', 'CASH'], ['1010', 'Bank', 'ASSET', 'BANK'], ['1020', 'Card clearing', 'ASSET', 'CARD'], ['1030', 'Wallet clearing', 'ASSET', 'WALLET'],
   ['1100', 'Accounts receivable', 'ASSET', 'AR'], ['1200', 'Inventory', 'ASSET', 'INVENTORY'], ['1300', 'Input tax recoverable', 'ASSET', 'INPUT_TAX'],
-  ['2000', 'Accounts payable', 'LIABILITY', 'AP'], ['2010', 'Goods received, not invoiced', 'LIABILITY', 'GRNI'], ['2100', 'Output tax payable', 'LIABILITY', 'OUTPUT_TAX'], ['2200', 'Loyalty points liability', 'LIABILITY', 'LOYALTY'], ['2300', 'Expenses payable', 'LIABILITY', 'EXPENSE_PAYABLE'],
+  ['2000', 'Accounts payable', 'LIABILITY', 'AP'], ['2010', 'Goods received, not invoiced', 'LIABILITY', 'GRNI'], ['2100', 'Output tax payable', 'LIABILITY', 'OUTPUT_TAX'], ['2200', 'Loyalty points liability', 'LIABILITY', 'LOYALTY'], ['2050', 'Customer deposits', 'LIABILITY', 'DEPOSITS'], ['2300', 'Expenses payable', 'LIABILITY', 'EXPENSE_PAYABLE'],
   ['3000', 'Opening balance equity', 'EQUITY', 'OPENING'], ['3100', 'Retained earnings', 'EQUITY', 'RETAINED'],
   ['4000', 'Sales', 'INCOME', 'SALES'], ['4010', 'Sales returns', 'INCOME', 'SALES_RETURNS'], ['4020', 'Discounts given', 'INCOME', 'DISCOUNTS'], ['4090', 'Rounding', 'INCOME', 'ROUNDING'], ['4100', 'Other income', 'INCOME', 'OTHER_INCOME'],
   ['5000', 'Cost of goods sold', 'EXPENSE', 'COGS'], ['5100', 'Stock adjustments and shrinkage', 'EXPENSE', 'STOCK_ADJUSTMENT'], ['5200', 'Purchase price variance', 'EXPENSE', 'PRICE_VARIANCE'],

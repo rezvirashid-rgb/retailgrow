@@ -7,4 +7,5 @@ import { router as catalog } from './catalog/catalog.routes';
 import { router as coupons } from './promotions/promotions.routes';
 import { router as customers } from './customers/customers.routes';
 import { router as stock } from './inventory/inventory.routes';
-export const modules: [string, Router][] = [['/auth', auth], ['/platform', platform], ['/files', files], ['/coupons', coupons], ['/customers', customers], ['/stock', stock], ['', settings], ['', catalog]];
+import { router as sales } from './sales/sales.routes';
+export const modules: [string, Router][] = [['/auth', auth], ['/platform', platform], ['/files', files], ['/coupons', coupons], ['/customers', customers], ['/stock', stock], ['', settings], ['', catalog], ['', sales]];
