@@ -11,13 +11,14 @@ Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md).
 | 4 Accounting, expenses, tax, employees | Done | Done |
 | 5 CRM, follow-ups, complaints, analytics | Done | Done |
 | 6 Campaigns, loyalty, integrations, webhooks | Done | Done |
-| 7 Offline POS, plans, super-admin, public API | In progress | Not started |
-| 8 Hardening, load, restore drill, docs | Not started | |
+| 7 Offline POS, plans, super-admin, public API | Done | Done |
+| 8 Hardening, load, restore drill, docs | In progress: image, Compose, CI, load test and the [20-task shop test](SHOP-TEST.md) done | |
 
 A page appears in the menu (`client/src/app/nav.ts`) only once it exists.
 
 ## Not verified yet
-- The Docker image, Compose file and CI workflow have not been run.
+- Still to do in milestone 8: security sweep of every route, restore drill, coverage matrix, runbook, browser tests for Nepal and the US.
+- On shutdown, a request that arrives as an idle connection closes can be dropped; the client must retry.
 - Live payment and messaging providers were only tested against stand-ins. bKash, Nagad, SSLCommerz and Fonepay are recorded by hand.
 
 ## Findings that shape the code

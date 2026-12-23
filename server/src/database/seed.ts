@@ -156,6 +156,8 @@ function offset(tz: string, day: string) { const at = new Date(`${day}T12:00:00Z
   await main.post('/campaigns', { name: 'Spring arrivals', templateId: tpl, groupId: vip, timezone: first.tz, currency: 'BDT' });
   for (const [name, designation, i] of [['Shuvo Karim', 'Floor manager', 0], ['Anil Tamang', 'Store manager', 1], ['Grace Kim', 'Store manager', 2]] as const) await main.post('/employees', { name, designation, storeId: sites[i].storeId, joinDate: day(-200) });
 }
+// The tills are closed with the right cash, so the next day starts by opening one.
+for (const s of sites) for (const { id } of await api(s.storeId).get(`/shifts?status=OPEN&storeId=${s.storeId}`)) await api(s.storeId).post(`/shifts/${id}/close`, { countedCash: (await api(s.storeId).get(`/shifts/${id}`)).expectedCash });
 await drain(t.tenantId); for (const job of ['analytics.rebuild', 'analytics.customers', 'stock.low']) await runSchedule(job, t.tenantId);
 console.log(`Done: ${sales} sales and ${returns} returns (${short} visits found an item out of stock).\nOwner: owner@demo.test (approval PIN 2468)\nCashier: cashier@demo.test\nCoupon: WELCOME10\nPlatform admin: admin@demo.test\nPassword: ${process.env.SEED_PASSWORD ? '(SEED_PASSWORD)' : PASSWORD}`);
 await new Promise((r) => server.close(r)); await closePools(); await closeRedis(); process.exit(0);
