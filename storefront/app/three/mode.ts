@@ -1,0 +1,3 @@
+/** Runs in the page head, before anything is drawn, so the layout is decided once and never jumps. */
+export const DECIDE = `try{var c=document.createElement('canvas'),s=localStorage.getItem('view'),n=navigator;if(s!=='simple'&&(s==='3d'||!(matchMedia('(prefers-reduced-motion: reduce)').matches||(n.connection&&n.connection.saveData)||(n.deviceMemory&&n.deviceMemory<2)))&&(c.getContext('webgl2')||c.getContext('webgl')))document.documentElement.classList.add('three')}catch(e){}`;
+export const setView = (view: '3d' | 'simple') => { localStorage.setItem('view', view); document.documentElement.classList.toggle('three', view === '3d'); window.dispatchEvent(new Event('view')); };

@@ -1,5 +1,6 @@
 /**
- * The online shop, bought from on a phone-sized screen with no 3D, in all three countries, then signed in with an emailed code.
+ * The online shop, bought from on a phone-sized screen with 3D switched off, in all three countries, then signed in with an emailed code.
+ * Then the 3D rooms are walked, drawn in software because a test machine has no graphics chip.
  * Needs: seeded demo data, API, worker with SMTP_URL=smtp://127.0.0.1:2525, and the storefront on :3000.
  *   node e2e/storefront.cjs [screenshot folder]
  */
@@ -22,7 +23,8 @@ const problems = [];
 const check = async (name, f) => { try { await f(); console.log(`PASS  ${name}`); } catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.message.split('\n').slice(0, 4).join('\n      ')}`); } };
 (async () => {
   await new Promise((r) => smtp.listen(2525, '127.0.0.1', r));
-  const browser = await chromium.launch(), context = await browser.newContext({ ...devices['Pixel 7'] }), page = await context.newPage();
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), context = await browser.newContext({ ...devices['Pixel 7'] }), page = await context.newPage();
+  await context.addInitScript(() => { if (!localStorage.getItem('view')) localStorage.setItem('view', 'simple'); });
   page.setDefaultTimeout(15_000);
   page.on('pageerror', (e) => problems.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') problems.push(`${page.url()} ${m.text()}`); });
   const fits = async () => { const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (wide > 0) throw new Error(`page is ${wide}px wider than the screen`); };
@@ -35,7 +37,7 @@ const check = async (name, f) => { try { await f(); console.log(`PASS  ${name}`)
       await page.locator('div.sticky').getByRole('button', { name: 'Add to bag' }).click(); await page.getByRole('link', { name: 'View bag' }).click();
       await page.getByText('Total before delivery').waitFor(); await fits();
       await page.getByRole('link', { name: 'Check out' }).click();
-      await page.getByLabel('Name', { exact: true }).fill('Test Shopper'); await page.getByLabel('Phone').fill(c.phone);
+      await page.getByLabel('Name', { exact: true }).fill('Test Shopper'); await page.getByLabel('Phone').fill(c.phone.slice(0, -4) + String(Date.now() % 10000).padStart(4, '0'));
       if (c.pickup) await page.getByText('Collect from a store').click();
       else { await page.getByLabel('House, road and area').fill('House 1, Road 2'); await page.getByLabel('City').fill(c.city); await page.getByLabel('Postal code').fill(c.postal); if (c.region) await page.getByLabel('State').fill(c.region); await page.getByText(/arrives in/).waitFor(); }
       await page.getByRole('radio', { name: new RegExp(c.pay) }).check(); await page.waitForTimeout(900); await fits(); await shot(`${c.slug}-checkout`);
@@ -64,6 +66,21 @@ const check = async (name, f) => { try { await f(); console.log(`PASS  ${name}`)
     await page.goto(site('nobody')); await page.getByRole('heading', { name: 'There is no shop at this address' }).waitFor();
     problems.length = before;
     const map = await (await page.goto(`${site('nokshi')}/sitemap.xml`)).text(); if (!map.includes('/p/linen-panjabi</loc>')) throw new Error('sitemap lacks products');
+  });
+  await check('3D: walk into the shop and the Wardrobe by keyboard, switch to the simple view and back; reduced motion starts simple', async () => {
+    const solid = await browser.newContext({ ...devices['Pixel 7'] }), p = await solid.newPage(); p.setDefaultTimeout(30_000);
+    p.on('pageerror', (e) => problems.push(e.message));
+    await p.goto(site('nokshi')); await p.locator('canvas').waitFor(); await p.getByText('Scroll to walk in').waitFor();
+    const press = async (l) => { await l.focus(); await p.keyboard.press('Enter'); };
+    await press(p.getByRole('navigation', { name: 'Rooms' }).getByRole('link', { name: 'Apparel' })); await p.getByRole('region', { name: 'A walk through Apparel' }).locator('canvas').waitFor();
+    await press(p.getByRole('button', { name: 'Bag', exact: true })); await p.getByText('Folded and ready to go.').waitFor();
+    await press(p.getByRole('button', { name: /^See all/ })); await p.waitForFunction(() => document.getElementById('products').getBoundingClientRect().top < 50);
+    await press(p.getByRole('button', { name: 'Simple view' }).first()); await p.waitForFunction(() => !document.querySelector('canvas'));
+    await p.reload(); await p.getByRole('heading', { level: 1, name: 'Apparel' }).waitFor(); if (await p.locator('canvas').count()) throw new Error('the choice of simple view was forgotten');
+    await press(p.getByRole('button', { name: 'Show in 3D' })); await p.locator('canvas').waitFor();
+    await solid.close();
+    const still = await browser.newContext({ ...devices['Pixel 7'], reducedMotion: 'reduce' }), q = await still.newPage(); await q.goto(site('nokshi')); await q.getByRole('heading', { level: 1 }).waitFor(); await q.waitForTimeout(800);
+    if (await q.locator('canvas').count()) throw new Error('3D ran for a shopper who asked for less motion'); await still.close();
   });
   if (problems.length) { failed++; console.log(`FAIL  no errors in the browser\n      ${[...new Set(problems)].slice(0, 6).join('\n      ')}`); }
   console.log(failed ? `${failed} failed` : 'All passed');

@@ -2,6 +2,7 @@ import { MapPin, Search, ShoppingBag, UserRound, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Form, Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../lib/api';
+import { ViewSwitch } from '../three/stage';
 import { countryName, img } from '../lib/format';
 import { useBag, useInfo, useMoney } from '../lib/shop';
 import type { Card } from '../lib/types';
@@ -54,7 +55,8 @@ export function Frame({ children }: { children: ReactNode }) {
         <div><h2 className="text-lg font-semibold">{info.name}</h2>{info.tagline && <p className="text-soft">{info.tagline}</p>}{Object.values(info.contact).filter(Boolean).map((v) => <p key={v} className="break-words text-soft">{v}</p>)}</div>
         {info.stores.length > 0 && <div><h2 className="text-lg font-semibold">Visit us</h2><ul className="space-y-2 text-soft">{info.stores.map((s) => <li key={s.id} className="flex gap-2"><MapPin aria-hidden className="mt-1 size-4 shrink-0" /><span>{s.name}{s.address && <><br />{s.address}</>}{s.phone && <><br />{s.phone}</>}</span></li>)}</ul></div>}
         <div><h2 className="text-lg font-semibold">Help</h2><ul className="space-y-1">{Object.entries({ delivery: 'Delivery', returns: 'Returns', about: 'About us', privacy: 'Privacy', terms: 'Terms' }).filter(([k]) => info.policies[k] || k === 'delivery').map(([k, v]) => <li key={k}><Link to={`/help/${k}`} className="text-soft underline-offset-4 hover:underline">{v}</Link></li>)}</ul>
-          {info.countries.length > 1 && <ul aria-label="Choose a country" className="mt-4 flex flex-wrap gap-2">{info.countries.map((c) => <li key={c.country}><a href={c.url} aria-current={c.here} className="chip bg-paper">{countryName(c.country)}, {c.currency}</a></li>)}</ul>}</div>
+          {info.countries.length > 1 && <ul aria-label="Choose a country" className="mt-4 flex flex-wrap gap-2">{info.countries.map((c) => <li key={c.country}><a href={c.url} aria-current={c.here} className="chip bg-paper">{countryName(c.country)}, {c.currency}</a></li>)}</ul>}
+          <ViewSwitch className="mt-4" /></div>
       </div>
     </footer>
   </>;

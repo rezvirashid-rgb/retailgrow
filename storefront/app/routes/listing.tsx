@@ -1,11 +1,13 @@
 import { SlidersHorizontal, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Stage } from '../three/stage';
 import { Form, Link, useLoaderData, useLocation, useNavigate, useSearchParams, type LoaderFunctionArgs, type MetaArgs } from 'react-router';
 import { Empty, Grid } from '../components/ui';
 import { load } from '../lib/api.server';
 import { useInfo, useMoney } from '../lib/shop';
 import type { Listing } from '../lib/types';
 
+const Wardrobe = lazy(() => import('../three/wardrobe'));
 const KEYS = ['q', 'brand', 'o', 'min', 'max', 'inStock', 'storeId', 'sort', 'page'];
 export async function loader({ request, params }: LoaderFunctionArgs) {
   const from = new URL(request.url).searchParams, q = new URLSearchParams();
@@ -41,7 +43,14 @@ export default function ListingPage() {
         <button className="btn-line px-4">Set</button>
       </Form></div>}
   </>;
-  return <div className="wrap pt-6">
+  // The walk is for arriving in a room. A link with filters in it means the shopper is looking for something, so there is none.
+  // Decided on arrival and then left alone, so choosing a filter further down never moves the page.
+  const arrived = useRef<{ slug?: string; walk: boolean }>({ walk: false });
+  if (arrived.current.slug !== category?.slug) arrived.current = { slug: category?.slug, walk: category?.scene === 'WARDROBE' && ![...params].length && list.items.length > 1 };
+  const walk = arrived.current.walk && list.items.length > 0;
+  return <>
+  {walk && <Room key={category!.slug} list={list} />}
+  <div className="wrap pt-6" id="products">
     {category?.parent && <nav aria-label="Breadcrumb" className="text-sm text-soft"><Link to={`/c/${category.parent.slug}`} className="underline underline-offset-4">{category.parent.name}</Link></nav>}
     <h1 className="text-3xl font-bold sm:text-4xl">{title}</h1>
     {category?.intro && <p className="mt-1 max-w-xl text-soft">{category.intro}</p>}
@@ -64,5 +73,19 @@ export default function ListingPage() {
         </nav>}
       </div>
     </div>
-  </div>;
+  </div>
+  </>;
+}
+const STOPS = [{ at: 0, name: 'Cloth', line: 'Feel the air move through it.' }, { at: 0.34, name: 'Rail', line: 'Walk along the rail. Press a piece to look closer.' }, { at: 0.74, name: 'Mirror', line: 'Picture it on.' }, { at: 1, name: 'Bag', line: 'Folded and ready to go.' }];
+function Room({ list }: { list: Listing }) {
+  const go = useNavigate(), c = list.category!;
+  const shop = () => document.getElementById('products')!.scrollIntoView({ behavior: 'smooth' });
+  return <Stage label={`A walk through ${c.name}`} length={4.5} poster={<div className="walk-only h-full place-items-center bg-mist"><p className="font-display text-3xl font-extrabold">{c.name}</p></div>} scene={({ progress }) => <Suspense fallback={null}><Wardrobe progress={progress} items={list.items} open={(slug) => void go(`/p/${slug}`)} /></Suspense>}
+    over={(at, to) => { const now = [...STOPS].reverse().find((s) => at >= s.at - 0.12) ?? STOPS[0]; return <>
+      <div className="pointer-events-none absolute inset-x-4 top-14 text-center"><p className="font-display text-3xl font-extrabold sm:text-5xl">{at < 0.12 ? c.name : now.name}</p><p className="mt-1 text-soft">{at < 0.12 ? 'Scroll to walk through' : now.line}</p></div>
+      <div className="absolute inset-x-0 bottom-3 z-10 flex flex-col items-center gap-2 px-3">
+        <button className="btn-brand" onClick={shop}>See all {list.total} pieces</button>
+        <ol aria-label="Places in this room" className="flex gap-2">{STOPS.map((s) => <li key={s.name}><button className="chip bg-paper" aria-current={s === now} onClick={() => to(s.at)}>{s.name}</button></li>)}</ol>
+      </div>
+    </>; }} />;
 }

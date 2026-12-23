@@ -5,6 +5,7 @@ import { load } from './lib/api.server';
 import { on } from './lib/format';
 import { BagProvider } from './lib/shop';
 import type { Info } from './lib/types';
+import { DECIDE } from './three/mode';
 import './styles.css';
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -18,8 +19,8 @@ export const shouldRevalidate = () => false;
 export const headers = () => ({ 'Cache-Control': 'private, no-cache' });
 export function Layout({ children }: { children: ReactNode }) {
   const t = (useRouteLoaderData('root') as { info: Info } | undefined)?.info.theme;
-  return <html lang="en" style={t ? ({ '--brand': t.primary, '--on-brand': on(t.primary), '--accent': t.accent, '--on-accent': on(t.accent) } as CSSProperties) : undefined}>
-    <head><meta charSet="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />{t && <meta name="theme-color" content={t.primary} />}<link rel="icon" href="data:," /><Meta /><Links /></head>
+  return <html lang="en" suppressHydrationWarning style={t ? ({ '--brand': t.primary, '--on-brand': on(t.primary), '--accent': t.accent, '--on-accent': on(t.accent) } as CSSProperties) : undefined}>
+    <head><meta charSet="utf-8" /><script dangerouslySetInnerHTML={{ __html: DECIDE }} /><meta name="viewport" content="width=device-width, initial-scale=1" />{t && <meta name="theme-color" content={t.primary} />}<link rel="icon" href="data:," /><Meta /><Links /></head>
     <body>{children}<ScrollRestoration /><Scripts /></body>
   </html>;
 }

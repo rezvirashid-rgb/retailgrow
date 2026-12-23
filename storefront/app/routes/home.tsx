@@ -1,13 +1,15 @@
 import { Store as StoreIcon, Truck } from 'lucide-react';
-import { Link, type MetaArgs } from 'react-router';
+import { lazy, Suspense } from 'react';
+import { Link, useNavigate, type MetaArgs } from 'react-router';
+import { Stage } from '../three/stage';
 import { Grid, Photo } from '../components/ui';
 import { useInfo, useMoney } from '../lib/shop';
 
 export const meta = ({ matches }: MetaArgs) => { const r = matches[0]?.loaderData as any; return r ? [{ title: r.info.name }, { name: 'description', content: r.info.tagline ?? `Shop online at ${r.info.name}` }] : []; };
+const Street = lazy(() => import('../three/street'));
 export default function Home() {
-  const { info } = useInfo(), money = useMoney(), rooms = info.categories.filter((c) => !c.parentId);
-  return <>
-    <section className="wrap pt-8 sm:pt-12">
+  const { info } = useInfo(), money = useMoney(), rooms = info.categories.filter((c) => !c.parentId), go = useNavigate();
+  const front = <div className="wrap pt-8 sm:pt-12">
       <h1 className="max-w-3xl text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-6xl">{info.tagline ?? `Step into ${info.name}`}</h1>
       {/* One doorway per room, standing on the same floor. */}
       <ul className="-mx-4 mt-8 flex snap-x scroll-px-4 items-end gap-3 overflow-x-auto border-b-4 border-ink px-4 sm:mx-0 sm:gap-5 sm:px-0">
@@ -20,6 +22,14 @@ export default function Home() {
           </Link>
         </li>)}
       </ul>
+  </div>;
+  return <>
+    <Stage label="Walk into the shop" length={rooms.length ? 2 + rooms.length * 0.45 : 1} poster={front} scene={({ progress }) => <Suspense fallback={null}><Street progress={progress} name={info.name} rooms={rooms} open={(slug) => void go(`/c/${slug}`)} /></Suspense>}
+      over={(at) => <>
+        <p className={`pointer-events-none absolute inset-x-4 bottom-24 text-center font-display text-3xl font-extrabold text-ink transition-opacity sm:text-5xl ${at > 0.08 ? 'opacity-0' : ''}`}>{info.tagline ?? `Step into ${info.name}`}<span className="mt-2 block font-sans text-base font-medium text-soft">Scroll to walk in</span></p>
+        <nav aria-label="Rooms" className="absolute inset-x-0 bottom-3 z-10 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none] sm:justify-center">{rooms.map((c) => <Link key={c.id} to={`/c/${c.slug}`} className="chip shrink-0 bg-paper">{c.name}</Link>)}</nav>
+      </>} />
+    <section className="wrap">
       <ul className="flex flex-wrap gap-x-8 gap-y-2 py-4 text-sm text-soft">
         {info.delivery && <li className="flex items-center gap-2"><Truck aria-hidden className="size-4.5" />Delivery from {money(info.delivery.from)}{info.delivery.freeAbove != null && `, free above ${money(info.delivery.freeAbove)}`}</li>}
         {info.pickup && <li className="flex items-center gap-2"><StoreIcon aria-hidden className="size-4.5" />Collect from {info.stores.length === 1 ? info.stores[0].name : `${info.stores.length} stores`}</li>}

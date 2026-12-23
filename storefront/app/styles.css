@@ -27,10 +27,18 @@
   .btn-line { @apply btn border border-ink/20 bg-paper hover:bg-mist; }
   .field { @apply block w-full rounded-xl border border-ink/20 bg-paper px-3.5 py-2.5 placeholder:text-faint; }
   .label { @apply mb-1 block text-sm font-medium; }
-  .chip { @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm hover:border-ink/40 aria-[current=true]:border-ink aria-[current=true]:bg-ink aria-[current=true]:text-paper; }
+  .chip { @apply inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3.5 text-sm hover:border-ink/40 aria-[current=true]:border-ink aria-[current=true]:bg-ink! aria-[current=true]:text-paper; }
   .note { @apply rounded-xl bg-mist px-4 py-3 text-sm; }
   .alarm { @apply rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad; }
   /* A doorway: the shape each room of the shop is entered through. */
   .door { border-radius: 999px 999px 0.75rem 0.75rem; }
 }
+/* The walk through a room. Without 3D it is an ordinary section as tall as its contents. */
+.stage-view { position: relative; }
+.three .stage { height: calc(var(--walk) * 100svh); }
+.three .stage-view { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+.three .stage-poster { height: 100%; overflow: hidden; }
+.walk-only { display: none; }
+.three .walk-only { display: grid; }
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; scroll-behavior: auto !important; } }
