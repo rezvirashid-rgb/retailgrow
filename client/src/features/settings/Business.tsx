@@ -1,0 +1,48 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, Trash2 } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { useSession } from '@/app/session';
+import { toast } from '@/components/overlay';
+import { Load } from '@/components/record';
+import { Badge, Button, Card, errorText, Form, IconButton, Input, PageHeader, Select } from '@/components/ui';
+import { api } from '@/services/api';
+import { dayLabel, today } from '@/utils/format';
+
+type Kind = 'amount' | 'number' | 'check' | 'text' | [string, string][];
+type Rule = [path: string, label: string, kind: Kind, hint?: string];
+const HOURS = (none: boolean): [string, string][] => [...(none ? [['', 'Never quiet'] as [string, string]] : []), ...Array.from({ length: 24 }, (_, h) => [String(h), `${String(h).padStart(2, '0')}:00`] as [string, string])];
+/** Every business rule, in the words a shop owner uses. Amounts are in each store's own currency. */
+const RULES: [title: string, rules: Rule[], note?: string][] = [
+  ['At the till', [['pos.requireShift', 'A shift must be open before selling', 'check'], ['pos.blockBelowMinMargin', 'Stop sales below the lowest margin', 'check'], ['pos.maxDiscountPct', 'Largest discount without approval, %', 'number'], ['pos.cashVarianceAlert', 'Tell managers when cash is off by', 'amount']]],
+  ['Returns', [['returns.windowDays', 'Days to return an item', 'number'], ['returns.approvalAbove', 'Approval needed above', 'amount'], ['returns.cashNeedsApproval', 'Every cash refund needs approval', 'check']]],
+  ['Stock', [['stock.lowStockDefault', 'Low stock below, units', 'amount', 'Used when an item has no level of its own'], ['stock.adjustmentApprovalAbove', 'Adjustments need approval above', 'amount'], ['stock.orderHoldHours', 'Hold stock for unpaid orders, hours', 'number']]],
+  ['Buying and expenses', [['purchasing.approvalAbove', 'Purchase orders need approval above', 'amount', '0 means always'], ['purchasing.matchTolerancePct', 'Allowed invoice difference, %', 'number'], ['purchasing.overReceiptPct', 'Allowed extra delivery, %', 'number'], ['expenses.approvalAbove', 'Expenses need approval above', 'amount', '0 means always']]],
+  ['Customers', [['duplicateMatch.phone', 'Look for customers with the same phone', 'check'], ['duplicateMatch.email', 'Look for customers with the same email', 'check'], ['duplicateMatch.action', 'When one is found', [['WARN', 'Warn, and allow it'], ['BLOCK', 'Do not allow it']]], ['crm.inactiveAfterDays', 'Inactive after days without buying', 'number'], ['crm.slaHours.CRITICAL', 'Critical complaints, hours', 'number'], ['crm.slaHours.HIGH', 'High, hours', 'number'], ['crm.slaHours.MEDIUM', 'Medium, hours', 'number'], ['crm.slaHours.LOW', 'Low, hours', 'number']]],
+  ['Messages', [['marketing.maxPerCustomerPerDay', 'Most offers to one person a day', 'number'], ['marketing.attributionDays', 'Count sales within days of a message', 'number'], ['marketing.quietFrom', 'Quiet from', HOURS(true)], ['marketing.quietUntil', 'Quiet until', HOURS(false)], ['marketing.unsubscribeFooter', 'Line at the end of offers', 'text']]],
+  ['Records', [['retention.webhookDays', 'Keep connection logs, days', 'number'], ['retention.notificationDays', 'Keep notifications, days', 'number']]],
+];
+const at = (o: any, path: string) => path.split('.').reduce((a, k) => a?.[k], o);
+const put = (o: any, path: string, v: unknown) => { const ks = path.split('.'), last = ks.pop()!; let x = o; for (const k of ks) x = x[k] ??= {}; x[last] = v; };
+interface Saved { name: string; code: string; settings: any; plan: { name: string; stores: number; users: number; products: number; maxStores: number | null; maxUsers: number | null; maxProducts: number | null; subStatus: string; endsAt: string | null } }
+export function Business() {
+  const { can, me, reload } = useSession(), client = useQueryClient(), q = useQuery({ queryKey: ['settings'], queryFn: () => api.get<Saved>('/settings'), staleTime: Infinity }), edit = can('settings.write');
+  return <Load query={q}>{(s) => <Form onSubmit={async (v) => {
+    const settings = structuredClone(s.settings); for (const [, rules] of RULES) for (const [path, , kind] of rules) { const raw = v[`settings.${path}`]; put(settings, path, kind === 'check' ? raw === 'on' : kind === 'number' ? Number(raw) : path.startsWith('marketing.quiet') ? (raw === '' ? null : Number(raw)) : raw); }
+    settings.reportingCurrency = v['settings.reportingCurrency'] || null; await api.put('/settings', { name: v.name, settings }); await Promise.all([client.invalidateQueries({ queryKey: ['settings'] }), reload()]); toast('Settings saved');
+  }}>{(busy) => <><PageHeader title="Business settings" actions={edit && <Button type="submit" variant="primary" busy={busy}>Save settings</Button>}>Amounts are in each store’s own currency.</PageHeader>
+    <fieldset disabled={!edit} className="gap-4 *:mb-4 *:break-inside-avoid lg:columns-2 xl:columns-3"><Card title="Business"><div className="space-y-4"><Input label="Name" name="name" maxLength={160} defaultValue={s.name} /><Select label="Currency for combined reports" name="settings.reportingCurrency" defaultValue={s.settings.reportingCurrency ?? ''} hint="Uses the exchange rates below"><option value="">Do not combine</option>{[...new Set(me.stores.map((x) => x.currencyCode))].map((c) => <option key={c}>{c}</option>)}</Select></div></Card>
+      <Card title={`${s.plan.name} plan`} actions={<Badge tone={s.plan.subStatus === 'ACTIVE' ? 'good' : 'warn'} dot>{s.plan.subStatus === 'ACTIVE' ? 'Active' : 'Needs attention'}</Badge>}><div className="space-y-3">{([['Stores', s.plan.stores, s.plan.maxStores], ['People with a login', s.plan.users, s.plan.maxUsers], ['Products', s.plan.products, s.plan.maxProducts]] as [string, number, number | null][]).map(([l, n, max]) => <div key={l}><div className="flex justify-between"><span className="text-soft">{l}</span><span className="num font-semibold">{n}{max !== null && ` of ${max}`}</span></div>{max !== null && <div className="mt-1.5 h-1.5 rounded-full bg-sunken"><div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (n / max) * 100)}%` }} /></div>}</div>)}</div>{s.plan.endsAt && <p className="mt-4 text-soft">Renews or ends {dayLabel(s.plan.endsAt, { day: 'numeric', month: 'long', year: 'numeric' })}</p>}</Card>
+      {RULES.map(([title, rules]) => <Card key={title} title={title}><div className="space-y-4">{rules.map((r) => <Control key={r[0]} rule={r} value={at(s.settings, r[0])} />)}</div></Card>)}</fieldset></>}</Form>}</Load>;
+}
+function Control({ rule: [path, label, kind, hint], value }: { rule: Rule; value: unknown }): ReactNode {
+  const name = `settings.${path}`;
+  if (kind === 'check') return <label className="flex items-start gap-2.5 font-medium"><input type="checkbox" name={name} defaultChecked={!!value} className="mt-0.5 size-4 accent-(--brand)" />{label}</label>;
+  if (Array.isArray(kind)) return <Select label={label} name={name} defaultValue={value === null ? '' : String(value)}>{kind.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select>;
+  return <Input label={label} name={name} hint={hint} inputMode={kind === 'text' ? undefined : 'decimal'} defaultValue={kind === 'text' ? String(value ?? '') : String(Number(value ?? 0))} />;
+}
+interface Rate { id: number; fromCurrency: string; toCurrency: string; effectiveFrom: string; rate: string }
+export function ExchangeRates() {
+  const { me, can } = useSession(), client = useQueryClient(), q = useQuery({ queryKey: ['exchange-rates'], queryFn: () => api.get<Rate[]>('/exchange-rates') }), codes = [...new Set(me.stores.map((s) => s.currencyCode))], write = can(['finance.post', 'settings.write']), done = () => { void client.invalidateQueries({ queryKey: ['exchange-rates'] }); void client.invalidateQueries({ queryKey: ['dashboard'] }); };
+  return <Card title="Exchange rates" note="Only used to show combined totals. The books always stay in each company’s currency." className="mt-4 max-w-3xl"><Load query={q}>{(rows) => <ul className="divide-y divide-line">{rows.map((r) => <li key={r.id} className="flex items-center gap-3 py-2"><span className="num font-semibold">1 {r.fromCurrency}</span><ArrowRight className="size-3.5 text-faint" aria-hidden /><span className="num font-semibold">{Number(r.rate)} {r.toCurrency}</span><span className="ml-auto text-soft">from {dayLabel(r.effectiveFrom, { day: 'numeric', month: 'short', year: 'numeric' })}</span>{write && <IconButton size="sm" label={`Remove the ${r.fromCurrency} rate`} icon={Trash2} onClick={async () => { try { await api.del(`/exchange-rates/${r.id}`); done(); } catch (e) { toast(errorText(e), true); } }} />}</li>)}{!rows.length && <li className="py-2 text-soft">No rates yet.</li>}</ul>}</Load>{write && codes.length > 1 && <Form className="mt-4 border-t border-line pt-4" onSubmit={async (v) => { await api.post('/exchange-rates', { fromCurrency: v.fromCurrency, toCurrency: v.toCurrency, rate: v.rate, effectiveFrom: v.effectiveFrom }); toast('Rate added'); done(); }}>{(busy) => <div className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_1fr_1.2fr_auto]"><Select label="1 of" name="fromCurrency" defaultValue={codes[0]}>{codes.map((c) => <option key={c}>{c}</option>)}</Select><Input label="Is worth" name="rate" inputMode="decimal" /><Select label="In" name="toCurrency" defaultValue={codes[1]}>{codes.map((c) => <option key={c}>{c}</option>)}</Select><Input label="From" name="effectiveFrom" type="date" defaultValue={today()} /><Button type="submit" busy={busy}>Add rate</Button></div>}</Form>}</Card>;
+}
+export const SettingsPage = () => <><Business /><ExchangeRates /></>;

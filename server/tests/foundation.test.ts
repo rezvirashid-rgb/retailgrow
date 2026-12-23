@@ -171,3 +171,8 @@ it('SQL lives only in repositories and the database layer', () => {
   walk(join(import.meta.dirname, '../src'));
   expect(bad).toEqual([]);
 });
+it('one transaction never runs two queries at once', () => {
+  // The driver refuses it, and a request with only one row to loop over would hide the mistake.
+  const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(join(d, f.name)) : f.name.endsWith('.ts') ? [join(d, f.name)] : []));
+  expect(files(join(import.meta.dirname, '../src/modules')).filter((f) => /Promise\.all\(/.test(readFileSync(f, 'utf8')))).toEqual([]);
+});

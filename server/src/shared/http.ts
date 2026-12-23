@@ -39,6 +39,16 @@ export interface RouteDef<B extends ZodType | undefined = undefined, Q extends Z
 export const registry: (RouteDef<any, any> & { full: string })[] = [];
 export class Raw { constructor(readonly send: (res: Response) => void) {} }
 
+/** Plain words for the checks that have no message of their own. */
+z.config({ customError: (i: any) => {
+  if (i.code === 'invalid_type') return i.input === undefined || i.input === null || i.input === '' ? (i.expected === 'number' || i.expected === 'int' ? 'Enter a number' : 'Required') : i.expected === 'number' || i.expected === 'int' ? 'Enter a whole number' : 'This is not in the right form';
+  if (i.code === 'too_small') return i.origin === 'string' ? (Number(i.minimum) === 1 ? 'Required' : `Use at least ${i.minimum} characters`) : i.origin === 'array' ? `Add at least ${i.minimum}` : i.inclusive === false ? `Enter more than ${i.minimum}` : `Enter ${i.minimum} or more`;
+  if (i.code === 'too_big') return i.origin === 'string' ? `Use at most ${i.maximum} characters` : i.origin === 'array' ? `Use at most ${i.maximum}` : `Enter ${i.maximum} or less`;
+  if (i.code === 'invalid_value') return 'Choose one from the list';
+  if (i.code === 'invalid_format') return i.format === 'email' ? 'Enter a valid email' : i.format === 'date' ? 'Enter a date' : 'This is not in the right form';
+  return undefined;
+} });
+
 const parse = (schema: ZodType, v: unknown) => {
   const r = schema.safeParse(v);
   if (!r.success) throw badRequest('Please check the highlighted fields', r.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message })));

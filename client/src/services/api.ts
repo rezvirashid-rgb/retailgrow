@@ -57,7 +57,7 @@ export const api = {
   get: <T = any>(path: string, query?: Query, signal?: AbortSignal) => json<T>('GET', path + qs(query), undefined, { signal }),
   list: async <T = any>(path: string, query?: Query, signal?: AbortSignal): Promise<Reply<T[]>> => unwrap(await send('GET', path + qs(query), undefined, { signal })),
   /** Pass a key for anything that moves money or stock: a repeat with the same key has no second effect. */
-  post: <T = any>(path: string, body: unknown = {}, key?: string) => json<T>('POST', path, body, { headers: key ? { 'idempotency-key': key } : {} }),
+  post: <T = any>(path: string, body: unknown = {}, key?: string, /** Acts in this store instead of the one picked at the top of the page. */ store?: number) => json<T>('POST', path, body, { headers: { ...(key ? { 'idempotency-key': key } : {}), ...(store ? { 'x-store-id': String(store) } : {}) } }),
   patch: <T = any>(path: string, body: unknown) => json<T>('PATCH', path, body),
   put: <T = any>(path: string, body: unknown) => json<T>('PUT', path, body),
   del: <T = any>(path: string) => json<T>('DELETE', path),
@@ -66,6 +66,8 @@ export const api = {
     const name = /filename="?([^";]+)/.exec(r.headers.get('content-disposition') ?? '')?.[1] ?? 'export.csv', url = URL.createObjectURL(await r.blob());
     Object.assign(document.createElement('a'), { href: url, download: name }).click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
   },
+  /** Ends every other session and carries on with a new token. */
+  async changePassword(current: string, password: string) { take(await json('POST', '/auth/change-password', { current, password })); },
   async signIn(body: { email: string; password: string; code?: string }) { take(await json('POST', '/auth/login', body)); },
   async signOut() { try { await send('POST', '/auth/logout'); } finally { take(null); } },
 };

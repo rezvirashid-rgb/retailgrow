@@ -102,5 +102,5 @@ export async function count(db: Uow, id: number) {
   const c = await db.get('StockCounts', id, 'Stock count'), w = await db.get('Warehouses', c.warehouseId); requirePerm(db.ctx, 'stock.read', w.storeId);
   const lines = await repo.countLines(db, id), hide = c.blind && (c.status === 'COUNTING' || !can(db.ctx, 'stock.approve', w.storeId));
   if (hide) lines.forEach((l) => { delete l.expectedQty; delete l.variance; });
-  return { ...c, varianceValue: can(db.ctx, 'pricing.cost') ? c.varianceValue : undefined, warehouseName: w.name, storeId: w.storeId, expectedHidden: hide, lines, history: await sales.history(db, 'StockCounts', id) };
+  return { ...c, varianceValue: can(db.ctx, 'pricing.cost') ? c.varianceValue : undefined, warehouseName: w.name, categoryName: c.categoryId ? (await db.get('Categories', c.categoryId)).name : null, storeId: w.storeId, expectedHidden: hide, lines, history: await sales.history(db, 'StockCounts', id) };
 }

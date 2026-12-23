@@ -33,7 +33,10 @@ export async function unsubscribe(token: string, confirm: boolean) {
 /** Numbers are stored as typed at the till. Providers need the full international form. */
 async function international(db: Uow, c: Row): Promise<string | null> {
   if (!c.phone || !c.phoneNorm) return null; const typed = c.phone.trim(); if (/^(\+|00)/.test(typed)) return `+${typed.replace(/\D/g, '').replace(/^00/, '')}`;
-  const store = c.homeStoreId ? await countries.store(db, c.homeStoreId) : null, pack = (store ? (await countries.entity(db, store.legalEntityId))!.pack : (await repo.prefixes(db))[0]?.pack) as CountryPack | undefined; return pack ? `${pack.phonePrefix}${c.phoneNorm}` : null;
+  const store = c.homeStoreId ? await countries.store(db, c.homeStoreId) : null, all = await countries.phonePrefixes(db);
+  // Without a home store the address decides. Otherwise the country is only certain when the business trades in one.
+  const code = store ? ((await countries.entity(db, store.legalEntityId))!.pack as CountryPack).phonePrefix : c.addressPrefix ?? (all.length === 1 ? all[0] : null);
+  return code ? `${code}${c.phoneNorm}` : null;
 }
 interface Claimed { id: number; provider: MessageProvider; cfg: Row; out: Parameters<MessageProvider['send']>[0] }
 const stop = (db: Uow, id: number, Reason: string, Status = 'SUPPRESSED') => db.update('Messages', id, { Status, Reason }).then(() => null);
@@ -41,7 +44,7 @@ const stop = (db: Uow, id: number, Reason: string, Status = 'SUPPRESSED') => db.
 async function claim(db: Uow, m: Row, campaign: Row | null): Promise<Claimed | null> {
   const c = await repo.recipient(db, m.customerId, m.channel), marketing = m.purpose === 'MARKETING', s = (await getSettings(db)).marketing;
   if (!c || c.status !== 'ACTIVE') return stop(db, m.id, 'Customer is not active'); if (marketing && !c.ok) return stop(db, m.id, 'No permission to contact'); if (marketing && c.recent >= s.maxPerCustomerPerDay) return stop(db, m.id, 'Daily message limit reached');
-  const to = m.channel === 'EMAIL' ? c.email : await international(db, c); if (!to) return stop(db, m.id, 'No address');
+  const to = m.channel === 'EMAIL' ? c.email : await international(db, c); if (!to) return stop(db, m.id, m.channel !== 'EMAIL' && c.phoneNorm ? 'Country of the number is not known' : 'No address');
   const cfg = await integrations.active(db, m.channel), provider = messageProviders.find((p) => p.code === cfg?.provider); if (!cfg || !provider) return stop(db, m.id, 'No provider is connected', 'FAILED');
   const v = (await repo.version(db, m.templateId, m.templateVersion))!, card = (await loyalty.accountsOf(db, c.id))[0], store = c.homeStoreId ? await countries.store(db, c.homeStoreId) : null;
   const values: Record<string, string> = { name: c.name, first_name: c.name.split(/\s+/)[0], shop: await repo.tenantName(db), store: store?.name ?? '', points: String(Math.max(0, card?.points ?? 0)), tier: card?.tierName ?? '', coupon: campaign?.couponId ? (await db.get('Coupons', campaign.couponId)).code : '' };
@@ -92,7 +95,7 @@ const STOP = /^\s*(stop|stopall|unsubscribe|cancel|end|quit|opt[- ]?out|বন�
 /** "STOP" from a number withdraws permission for every customer who uses that number. */
 export async function applyInbound(db: Uow, channel: string, m: { from: string; text: string }): Promise<number> {
   if (!STOP.test(m.text)) return 0; const digits = m.from.replace(/\D/g, ''); if (!digits) return 0;
-  const phones = new Set([digits, digits.replace(/^0+/, '')]); for (const p of await repo.prefixes(db)) phones.add(normalizePhone(`+${digits}`, p.pack.phonePrefix) ?? digits);
+  const phones = new Set([digits, digits.replace(/^0+/, '')]); for (const p of await countries.phonePrefixes(db)) phones.add(normalizePhone(`+${digits}`, p) ?? digits);
   const found = await repo.byPhones(db, [...phones]); for (const c of found) await setConsent(db, c.id, channel, false, 'REPLY_STOP'); return found.length;
 }
 

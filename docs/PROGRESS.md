@@ -4,20 +4,20 @@ Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md).
 
 | Milestone | Server | Web app |
 |---|---|---|
-| 0 Foundation | Done | Design system, app shell, sign-in and password screens done |
-| 1 Countries, tax, catalog, customers, stock | Done | Not started |
-| 2 POS, orders, sales, returns, dashboard | Done | Dashboard, POS, sales, orders, returns, shifts and catalog done |
-| 3 Suppliers, purchasing, warehouses, transfers | Done | Not started |
-| 4 Accounting, expenses, tax, employees | Done | Not started |
-| 5 CRM, follow-ups, complaints, analytics | Done | Not started |
-| 6 Campaigns, loyalty, integrations, webhooks | Done | Not started |
-| 7 Offline POS, plans, super-admin, public API | Not started | Not started |
+| 0 Foundation | Done | Done |
+| 1 Countries, tax, catalog, customers, stock | Done | Done |
+| 2 POS, orders, sales, returns, dashboard | Done | Done |
+| 3 Suppliers, purchasing, warehouses, transfers | Done | Done |
+| 4 Accounting, expenses, tax, employees | Done | Done |
+| 5 CRM, follow-ups, complaints, analytics | Done | Done |
+| 6 Campaigns, loyalty, integrations, webhooks | Done | Done |
+| 7 Offline POS, plans, super-admin, public API | In progress | Not started |
 | 8 Hardening, load, restore drill, docs | Not started | |
 
 A page appears in the menu (`client/src/app/nav.ts`) only once it exists.
 
 ## Not verified yet
-- The Docker image, Compose file, CI workflow and the worker process have not been run.
+- The Docker image, Compose file and CI workflow have not been run.
 - Live payment and messaging providers were only tested against stand-ins. bKash, Nagad, SSLCommerz and Fonepay are recorded by hand.
 
 ## Findings that shape the code

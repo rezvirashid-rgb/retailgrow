@@ -12,7 +12,7 @@ export function Dialog({ open, onClose, title, children, footer, side, size = 'm
     <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
       className={cx('flex flex-col overflow-hidden border border-line bg-raised p-0 shadow-modal', side ? 'my-0 mr-0 ml-auto h-dvh max-h-none w-full max-w-xl animate-[rise_240ms_var(--ease-out)] rounded-l-2xl' : cx('m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] animate-rise rounded-2xl', { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl' }[size]))}>
       <header className="flex items-center justify-between gap-4 border-b border-line py-3 pr-3 pl-6"><h2 className="font-display text-lg font-semibold tracking-[-0.015em]">{title}</h2><IconButton label="Close" icon={X} onClick={onClose} /></header>
-      <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+      <div className="relative flex-1 overflow-y-auto px-6 py-5">{children}</div>
       {footer && <footer className="flex justify-end gap-2 border-t border-line bg-sunken px-6 py-3.5">{footer}</footer>}
     </dialog>
   );

@@ -14,3 +14,5 @@ export function ago(iso: string) {
   const s = Math.round((Date.now() - Date.parse(iso)) / 1000), f = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
   return s < 60 ? 'just now' : s < 3600 ? f.format(-Math.floor(s / 60), 'minute') : s < 86400 ? f.format(-Math.floor(s / 3600), 'hour') : f.format(-Math.floor(s / 86400), 'day');
 }
+/** Today's date in a time zone, as YYYY-MM-DD. */
+export const today = (timezone?: string, plusDays = 0) => new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now() + plusDays * 864e5);

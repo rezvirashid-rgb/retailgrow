@@ -73,7 +73,11 @@ export async function generalLedger(db: Uow, accountId: number, q: { from: strin
   requireBooks(db, 'finance.read'); const a = await db.get('Accounts', accountId, 'Account'); let run = D(await repo.accountOpening(db, accountId, q.from)); const opening = run.toFixed(4);
   return { account: a, ...q, opening, lines: (await repo.accountLines(db, accountId, q.from, q.to)).map((l) => { run = run.plus(l.debit).minus(l.credit); return { ...l, balance: run.toFixed(4) }; }), closing: run.toFixed(4) };
 }
-export async function periods(db: Uow) { requireBooks(db, 'finance.read'); return Promise.all((await repo.locks(db)).map(async (l) => { const { pack, entity } = await entityContext(db, l.legalEntityId); return { ...l, fiscalYear: fiscalYearOf(new Date().toISOString().slice(0, 10), entity.settings?.fiscalYear ? { ...pack.fiscalYear, ...entity.settings.fiscalYear } : pack.fiscalYear) }; })); }
+export async function periods(db: Uow) {
+  requireBooks(db, 'finance.read'); const out = [];
+  for (const l of await repo.locks(db)) { const { pack, entity } = await entityContext(db, l.legalEntityId); out.push({ ...l, fiscalYear: fiscalYearOf(new Date().toISOString().slice(0, 10), entity.settings?.fiscalYear ? { ...pack.fiscalYear, ...entity.settings.fiscalYear } : pack.fiscalYear) }); }
+  return out;
+}
 /** Closing refuses while anything dated inside the period is unfinished. Moving the date back reopens it, and is audited. */
 export async function closePeriod(db: Uow, i: { entityId: number; through: string; reason?: string | null }) {
   requireBooks(db, 'finance.close');

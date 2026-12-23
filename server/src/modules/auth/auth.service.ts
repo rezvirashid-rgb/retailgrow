@@ -115,10 +115,12 @@ export async function setPassword(db: Uow, userId: number, password: string, mus
   await db.audit('PASSWORD_CHANGED', 'Users', userId);
   db.afterCommit.push(() => forgetPrincipals(db.ctx.tenantId));
 }
-export async function changePassword(db: Uow, current: string, next: string) {
+/** Every other session ends. The one that made the change continues under a new token. */
+export async function changePassword(db: Uow, current: string, next: string, meta: { ip: string | null; ua: string | null }) {
   const u = await db.get('Users', db.ctx.userId!);
   if (!await verifyPassword(u.passwordHash, current)) throw rule('BAD_PASSWORD', 'Your current password is incorrect');
   await setPassword(db, u.id, next, false);
+  return issue(db, db.ctx.tenantId, u.id, randomUUID(), meta.ip, meta.ua);
 }
 export async function startMfa(db: Uow) {
   const u = await db.get('Users', db.ctx.userId!);
@@ -134,12 +136,14 @@ export async function confirmMfa(db: Uow, code: string, enable: boolean) {
   if (step === null) throw rule('MFA_INVALID', 'That code is not valid');
   await db.update('Users', u.id, enable ? { TotpEnabled: true, TotpLastStep: step } : { TotpEnabled: false, TotpSecretEnc: null });
   await db.audit(enable ? 'MFA_ENABLED' : 'MFA_DISABLED', 'Users', u.id);
+  db.afterCommit.push(() => forgetPrincipals(db.ctx.tenantId));
 }
 export async function setPin(db: Uow, pin: string, password: string) {
   const u = await db.get('Users', db.ctx.userId!);
   if (!await verifyPassword(u.passwordHash, password)) throw rule('BAD_PASSWORD', 'Your password is incorrect');
   await db.update('Users', u.id, { PinHash: await hashPassword(pin), PinFailedAttempts: 0 });
   await db.audit('PIN_CHANGED', 'Users', u.id);
+  db.afterCommit.push(() => forgetPrincipals(db.ctx.tenantId));
 }
 
 export interface Approval { userId: number; pin: string }

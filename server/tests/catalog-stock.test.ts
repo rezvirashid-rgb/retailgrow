@@ -64,6 +64,8 @@ describe('customers', () => {
     const s = await shop('BD'), a = await s.api.post('/customers', { name: 'Rahim', phone: '01711-000001', consents: [{ channel: 'SMS', granted: true }] });
     const dup = await s.api.raw('POST', '/customers', { name: 'Rahim again', phone: '+880 1711 000001' });
     expect(dup.code).toBe('DUPLICATE_CUSTOMER'); expect(dup.body.error.details.matches[0].id).toBe(a.id);
+    const noStore = await s.api.raw('POST', '/customers', { name: 'Rahim, no store picked', phone: '00880 1711-000001' }, { 'x-store-id': '' });
+    expect(noStore.code).toBe('DUPLICATE_CUSTOMER');
     expect((await s.api.raw('POST', '/customers', { name: 'Twin', phone: '01711000001', confirmDuplicate: true })).status).toBe(201);
     await s.api.patch(`/customers/${a.id}`, { consents: [{ channel: 'SMS', granted: false }] });
     expect((await s.api.get(`/customers/${a.id}/consents`)).map((h: any) => h.granted)).toEqual([false, true]);

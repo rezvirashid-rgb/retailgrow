@@ -75,7 +75,8 @@ export async function clock(db: Uow, dir: 'in' | 'out', storeId: number | null) 
   const open = await repo.openAttendance(db, e.id);
   if (dir === 'in') {
     if (open) throw conflict('You are already clocked in');
-    const store = await db.get('Stores', storeId ?? e.storeId ?? 0, 'Store');
+    if (!storeId && !e.storeId) throw rule('CHOOSE_STORE', 'Choose the store you are working in first');
+    const store = await db.get('Stores', (storeId ?? e.storeId)!, 'Store');
     return { id: await db.insert('Attendance', { EmployeeId: e.id, StoreId: store.id, WorkDate: businessDate(new Date(), store.timezone), ClockIn: new Date() }) };
   }
   if (!open) throw conflict('You are not clocked in');

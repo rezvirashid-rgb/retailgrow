@@ -2,6 +2,7 @@ import { D, formatMoney, type InvoiceDocument } from '@rf/shared';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router';
 import { dayLabel } from '@/utils/format';
 
 export interface PrintCopy { document: InvoiceDocument; copy: number; label: string | null }
@@ -62,7 +63,7 @@ export function printNode(node: ReactNode, size: 'receipt' | 'page' | 'label') {
   const host = Object.assign(document.createElement('div'), { className: 'print-root' }), style = document.createElement('style'), root = createRoot(host);
   style.textContent = `@page { ${{ receipt: 'size: 80mm auto; margin: 3mm', page: 'size: A4; margin: 12mm', label: 'size: A4; margin: 8mm' }[size]} }`;
   document.head.append(style); document.body.append(host);
-  flushSync(() => root.render(node));
+  flushSync(() => root.render(<MemoryRouter>{node}</MemoryRouter>));
   const done = () => { removeEventListener('afterprint', done); root.unmount(); host.remove(); style.remove(); };
   addEventListener('afterprint', done); window.print();
 }

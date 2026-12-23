@@ -22,7 +22,7 @@ export const useTenders = () => { const { me } = useSession(), all = me.stores.f
 
 export function SalesList() {
   const { currency, me } = useSession(), tenders = useTenders(), zone = (id: number) => me.stores.find((s) => s.id === id)?.timezone;
-  return <ListPage<SaleRow> title="Sales" path="/sales" csv search="Invoice, customer or phone" open={(r) => `/sales/${r.id}`}
+  return <ListPage<SaleRow> title="Sales" path="/sales" csv pass={['customerId', 'cashierId', 'productId']} search="Invoice, customer or phone" open={(r) => `/sales/${r.id}`}
     filters={[{ name: 'from', label: 'From', day: true }, { name: 'to', label: 'To', day: true }, { name: 'status', label: 'Status', all: 'Any status', options: [['COMPLETED', 'Completed'], ['PARTIALLY_RETURNED', 'Partially returned'], ['RETURNED', 'Returned']] }, { name: 'method', label: 'Payment', all: 'Any payment', options: tenders.all }, { name: 'channel', label: 'Channel', all: 'Any channel', options: [['POS', 'Till'], ['ORDER', 'Order'], ['OFFLINE', 'Till, offline'], ['API', 'Online']] }]}
     summary={(m) => <Summary totals={m?.totals as Totals[] | undefined} />}
     empty={<Empty icon={Receipt} title="No sales yet">Sales appear here as soon as the first one is rung up.</Empty>}

@@ -1,0 +1,24 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { CircleCheckBig, CircleX, Clock, MailX } from 'lucide-react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { useParams, useSearchParams } from 'react-router';
+import { formatMoney } from '@rf/shared';
+import { Button, Failed, Skeleton } from '@/components/ui';
+import { api } from '@/services/api';
+
+/** Pages opened by a shop's customers from a message. They carry the shop's name, not ours. */
+const Page = ({ shop, children }: { shop?: string; children: ReactNode }) => <main className="grid min-h-dvh place-items-center bg-plane p-4"><div className="card w-full max-w-sm p-7 text-center">{shop && <p className="mb-6 font-display text-lg font-semibold">{shop}</p>}{children}</div></main>;
+interface Payment { shop: string; store: string; order: string; amount: string; currency: string; symbol: string; provider: string; status: 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'CANCELLED'; url: string | null; form: { action: string; fields: Record<string, string> } | null }
+export function PayPage() {
+  const { token } = useParams(), [params] = useSearchParams(), back = params.size > 0, first = useRef(true), form = useRef<HTMLFormElement>(null);
+  const q = useQuery({ queryKey: ['public-pay', token], queryFn: () => { const check = !first.current || back; first.current = false; return check ? api.post<Payment>(`/public/pay/${token}/check`) : api.get<Payment>(`/public/pay/${token}`); }, retry: false, refetchInterval: (x) => (back && x.state.data?.status === 'PENDING' && x.state.dataUpdateCount < 10 ? 3000 : false) }), p = q.data;
+  useEffect(() => { document.title = p ? `Pay ${p.shop}` : 'Payment'; }, [p]);
+  if (q.error) return <Page><Failed error={q.error} onRetry={() => void q.refetch()} /></Page>; if (!p) return <Page><Skeleton className="mx-auto h-40" /></Page>;
+  const total = formatMoney(p.amount, { code: p.currency, symbol: p.symbol, decimals: 2, grouping: ['BDT', 'NPR', 'INR'].includes(p.currency) ? 'INDIC' : 'WESTERN' });
+  return <Page shop={p.shop}>{p.status === 'PAID' ? <><CircleCheckBig className="mx-auto size-10 text-good-text" aria-hidden /><h1 className="mt-4 text-xl font-semibold">Payment received</h1><p className="mt-1 text-soft">{total} for order {p.order}. Thank you.</p></> : p.status !== 'PENDING' ? <><CircleX className="mx-auto size-10 text-faint" aria-hidden /><h1 className="mt-4 text-xl font-semibold">This link has closed</h1><p className="mt-1 text-soft">Ask {p.store} for a new one.</p></> : <><h1 className="text-soft">Order {p.order}</h1><p className="mt-1 text-4xl font-semibold tracking-[-0.03em]">{total}</p>{back && <p className="mt-4 flex items-center justify-center gap-2 text-soft"><Clock className="size-4" aria-hidden />Checking your payment</p>}{p.url ? <a href={p.url} className="mt-6 flex h-12 items-center justify-center rounded-md bg-brand font-semibold text-on-brand hover:bg-brand-hover">Pay with {p.provider}</a> : p.form ? <form ref={form} method="post" action={p.form.action} className="mt-6">{Object.entries(p.form.fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}<Button type="submit" variant="primary" size="lg" className="w-full">Pay with {p.provider}</Button></form> : null}<p className="mt-4 text-xs text-faint">You pay on {p.provider}’s own page.</p></>}</Page>;
+}
+export function UnsubscribePage() {
+  const { token } = useParams(), q = useQuery({ queryKey: ['public-unsub', token], queryFn: () => api.get<{ shop: string; channel: string; address: string }>(`/public/unsubscribe/${token}`), retry: false }), go = useMutation({ mutationFn: () => api.post(`/public/unsubscribe/${token}`) });
+  if (q.error) return <Page><h1 className="text-xl font-semibold">This link does not work</h1><p className="mt-1 text-soft">Open the link from the message again, or ask the shop to remove you.</p></Page>; if (!q.data) return <Page><Skeleton className="mx-auto h-40" /></Page>; const what = { EMAIL: 'emails', SMS: 'text messages', WHATSAPP: 'WhatsApp messages' }[q.data.channel] ?? 'messages';
+  return <Page shop={q.data.shop}>{go.isSuccess ? <><CircleCheckBig className="mx-auto size-10 text-good-text" aria-hidden /><h1 className="mt-4 text-xl font-semibold">You are unsubscribed</h1><p className="mt-1 text-soft">No more offers will be sent to {q.data.address}.</p></> : <><MailX className="mx-auto size-10 text-faint" aria-hidden /><h1 className="mt-4 text-xl font-semibold">Stop these {what}?</h1><p className="mt-1 text-soft">Offers will no longer be sent to {q.data.address}. You still get receipts and order updates.</p>{go.error && <p className="mt-3 text-bad-text">That did not work. Try again.</p>}<Button variant="primary" size="lg" className="mt-6 w-full" busy={go.isPending} onClick={() => go.mutate()}>Unsubscribe</Button></>}</Page>;
+}
