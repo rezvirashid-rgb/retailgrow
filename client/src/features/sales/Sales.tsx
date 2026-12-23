@@ -17,7 +17,7 @@ import { count, dateTime, dayLabel, money, moneyRound } from '@/utils/format';
 
 export interface SaleRow { id: number; number: string; soldAt: string; businessDate: string; storeId: number; storeName: string; channel: string; cashierName: string | null; customerId: number | null; customerName: string | null; currencyCode: string; total: string; tax: string; returnedTotal: string; status: string; methods: string | null }
 interface Totals { currencyCode: string; count: number; discount: string; tax: string; total: string; refunded: string }
-export const CHANNEL: Record<string, string> = { POS: 'Till', ORDER: 'Order', OFFLINE: 'Till, offline', API: 'Online', STORE: 'Store' };
+export const CHANNEL: Record<string, string> = { POS: 'Till', ORDER: 'Order', OFFLINE: 'Till, offline', API: 'Online', ONLINE: 'Online shop', STORE: 'Store' };
 export const useTenders = () => { const { me } = useSession(), all = me.stores.flatMap((s) => s.country.tenders); return { all: [...new Map(all.map((t) => [t.code, t.label]))] as [string, string][], label: (c: string) => all.find((t) => t.code === c)?.label ?? ({ CREDIT: 'Customer account', POINTS: 'Points' }[c] ?? c) }; };
 
 export function SalesList() {

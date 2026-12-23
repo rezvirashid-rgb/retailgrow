@@ -20,6 +20,7 @@ Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md); the 
 | 1 Shop API | Done: public `/shop` routes, back-office `/online` routes (no screens until step 4). Gate tests in `server/tests/shop.test.ts` |
 | 2 Storefront without 3D | Done: `storefront/`, browser test `e2e/storefront.cjs` buys in all three countries on a phone-sized screen |
 | 3 3D rooms | Done: street, six rooms, product viewer (four demo models), flying bag, parcel tracker. Smoothness was not tried on a real phone |
+| 4 Back-office screens | Done: setup and opening, delivery areas, look, words, own domain, products shown online with photos and 3D model, rooms, reviews, payment check on the order, online figures. `e2e/shop-open.cjs` opens a new business's shop from the screens alone |
 | 4 Back-office screens, demo shop | |
 | 5 Joined test, guide | |
 

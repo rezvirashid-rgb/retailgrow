@@ -25,7 +25,7 @@ export function OrdersList() {
       { key: 'customer', header: 'Customer', cell: (r) => r.customerName ?? '–' }, { key: 'store', header: 'Store', cell: (r) => <>{r.storeName}<span className="block text-xs text-faint">{r.fulfilment === 'DELIVERY' ? 'Delivery' : 'Pickup'}{r.promisedAt && `, ${dayLabel(r.promisedAt)}`}</span></> },
       { key: 'status', header: 'Status', sort: 'status', cell: (r) => <Status value={r.status} /> }, { key: 'paid', header: 'Payment', cell: (r) => <Status value={r.paymentStatus} /> }, { key: 'total', header: 'Total', align: 'right', sort: 'total', cell: (r) => <span className="font-semibold">{money(r.total, currency(r.currencyCode))}</span> }]} />;
 }
-interface Order extends Row { contactName: string | null; contactPhone: string | null; address: string | null; courier: string | null; trackingNo: string | null; note: string | null; subtotal: string; discount: string; tax: string; customer: { id: number; name: string; phone: string | null } | null; lines: { id: number; title: string; variantName: string | null; sku: string; quantity: string; unitPrice: string; total: string }[]; payments: { id: number; tenderCode: string; amount: string; reference: string | null; at: string }[]; history: Step[] }
+interface Order extends Row { paymentClaim?: { method: string; reference: string } | null; contactName: string | null; contactPhone: string | null; address: string | null; courier: string | null; trackingNo: string | null; note: string | null; subtotal: string; discount: string; tax: string; customer: { id: number; name: string; phone: string | null } | null; lines: { id: number; title: string; variantName: string | null; sku: string; quantity: string; unitPrice: string; total: string }[]; payments: { id: number; tenderCode: string; amount: string; reference: string | null; at: string }[]; history: Step[] }
 type Act = 'pay' | 'pack' | 'ship' | 'complete' | 'cancel';
 const ACT: Record<Act, { title: string; button: string; text: string }> = {
   pay: { title: 'Take a payment', button: 'Record payment', text: '' }, pack: { title: 'Mark as packed', button: 'Mark as packed', text: 'The goods are ready to go out or be collected.' }, ship: { title: 'Send this order', button: 'Mark as shipped', text: 'This issues the invoice and takes the goods out of stock.' },
@@ -40,6 +40,7 @@ function OrderView({ order: o }: { order: Order }) {
   return (
     <>
       <PageHeader title={<span className="flex flex-wrap items-center gap-3"><span className="num">{o.number}</span><Status value={o.status} /></span>} actions={write && <>{live && o.status !== 'SHIPPED' && <Button variant="quiet" onClick={() => setAct('cancel')}>Cancel order</Button>}{o.status !== 'CANCELLED' && due.gt(0) && <Button onClick={() => setAct('pay')}>Take a payment</Button>}{o.status === 'CONFIRMED' && <Button onClick={() => setAct('pack')}>Mark as packed</Button>}{next && <Button variant="primary" onClick={() => setAct(next)}>{ACT[next].button}</Button>}</>}>Placed {dateTime(o.createdAt, store.timezone)} at {store.name}</PageHeader>
+      {o.paymentClaim && due.gt(0) && o.status !== 'CANCELLED' && <Claim order={o} label={tenders.label(o.paymentClaim.method)} write={write} />}
       {o.status === 'CONFIRMED' && Number(o.paidTotal) === 0 && o.holdUntil && <div className="mb-4"><Alert>These goods are held until {dateTime(o.holdUntil, store.timezone)}. Take a payment to keep them longer.</Alert></div>}
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2"><Card title="Items" flush><DataTable label="Items" rows={o.lines} rowKey={(l) => l.id} columns={[{ key: 'item', header: 'Item', cell: (l) => <><span className="font-semibold">{l.title}</span><span className="block text-xs text-soft">{[l.variantName, l.sku].filter(Boolean).join(', ')}</span></> }, { key: 'price', header: 'Price', align: 'right', cell: (l) => show(l.unitPrice) }, { key: 'qty', header: 'Qty', align: 'right', cell: (l) => count(l.quantity) }, { key: 'total', header: 'Total', align: 'right', cell: (l) => <span className="font-semibold">{show(l.total)}</span> }]} /></Card>
@@ -52,6 +53,12 @@ function OrderView({ order: o }: { order: Order }) {
       {act && <ActDialog order={o} act={act} store={store} onClose={() => setAct(null)} />}
     </>
   );
+}
+/** A shopper says they paid from their own app. It counts only once someone has seen the money. */
+function Claim({ order: o, label, write }: { order: Order; label: string; write: boolean }) {
+  const client = useQueryClient(), [busy, setBusy] = useState(false);
+  const say = async (found: boolean) => { setBusy(true); try { await api.post(`/online/orders/${o.id}/claim`, { found }); for (const k of ['orders', 'dashboard']) await client.invalidateQueries({ queryKey: [k] }); toast(found ? 'Payment recorded' : 'The customer has been told'); } catch (e) { toast(errorText(e), true); } setBusy(false); };
+  return <div className="mb-4"><Alert tone="warn" title={`Check a ${label} payment`} action={write && <div className="flex gap-2"><Button size="sm" variant="primary" busy={busy} onClick={() => void say(true)}>Money arrived</Button><Button size="sm" disabled={busy} onClick={() => void say(false)}>Not found</Button></div>}>The customer gave transaction ID <strong className="num">{o.paymentClaim!.reference}</strong>. Look for it in your {label} account.</Alert></div>;
 }
 interface Link_ { id: number; provider: string; amount: string; status: string; url: string; expiresAt: string; createdAt: string; error?: string | null }
 /** Links a customer can pay from their phone. Shown once a payment provider is connected, or links exist. */
