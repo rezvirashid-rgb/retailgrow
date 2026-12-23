@@ -19,7 +19,7 @@ Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md); the 
 | 0 Safety work | Done |
 | 1 Shop API | Done: public `/shop` routes, back-office `/online` routes (no screens until step 4). Gate tests in `server/tests/shop.test.ts` |
 | 2 Storefront without 3D | Done: `storefront/`, browser test `e2e/storefront.cjs` buys in all three countries on a phone-sized screen |
-| 3 3D rooms | In progress: street and Wardrobe built (`storefront/app/three/`); the other rooms wait for the owner to see the Wardrobe |
+| 3 3D rooms | In progress: street, Wardrobe, product viewer (with four demo models), flying bag and parcel tracker are built; the other five rooms wait for the owner to see the Wardrobe |
 | 4 Back-office screens, demo shop | |
 | 5 Joined test, guide | |
 

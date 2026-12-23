@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLoaderData, useRevalidator, useSearchParams, type LoaderFunctionArgs, type MetaArgs } from 'react-router';
+import { Parcel } from '../components/parcel';
 import { api } from '../lib/api';
 import { load } from '../lib/api.server';
 import { day, money } from '../lib/format';
@@ -19,6 +20,7 @@ export default function OrderPage() {
   return <div className="wrap max-w-3xl pt-8">
     <h1 className="text-3xl font-bold">{cancelled ? 'Order cancelled' : params.has('new') ? 'Thank you, we have your order' : o.status === 'COMPLETED' ? 'Your order is complete' : 'Your order'}</h1>
     <p className="mt-1 text-soft">Order {o.number}, {day(o.placedAt)}. Keep this page's address to follow it.</p>
+    {!cancelled && <Parcel stages={stages.map((s) => s[1])} reached={reached} />}
     {!cancelled && <ol className="mt-6 space-y-0">{stages.map(([code, label], i) => { const done = i <= reached, at = o.steps.find((s) => s.status === code)?.at; return <li key={code} aria-current={i === reached ? 'step' : undefined} className="relative flex gap-4 pb-6 last:pb-0">
       {i < stages.length - 1 && <span aria-hidden className={`absolute top-8 bottom-0 left-3.75 w-0.5 ${i < reached ? 'bg-brand' : 'bg-line'}`} />}
       <span className={`grid size-8 shrink-0 place-items-center rounded-full ${done ? 'bg-brand text-on-brand' : 'border-2 border-line'}`}>{done && <Check aria-hidden className="size-4" />}</span>

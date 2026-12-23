@@ -41,7 +41,7 @@ export function Frame({ children }: { children: ReactNode }) {
         {!quiet && <div className="order-last w-full md:order-none md:w-auto md:flex-1"><SearchBox /></div>}
         <nav aria-label="Your account and bag" className="ml-auto flex items-center gap-1">
           <Link to="/account" className="grid size-11 place-items-center rounded-full hover:bg-mist" aria-label="Your account"><UserRound aria-hidden className="size-5.5" /></Link>
-          <Link to="/bag" className="relative grid size-11 place-items-center rounded-full hover:bg-mist" aria-label={`Bag, ${bag.count} items`}><ShoppingBag aria-hidden className="size-5.5" />{bag.count > 0 && <span className="absolute top-0.5 right-0 min-w-5 rounded-full bg-accent px-1 text-center text-xs font-bold text-on-accent">{bag.count}</span>}</Link>
+          <Link to="/bag" data-bag className="relative grid size-11 place-items-center rounded-full hover:bg-mist" aria-label={`Bag, ${bag.count} items`}><ShoppingBag aria-hidden className="size-5.5" />{bag.count > 0 && <span className="absolute top-0.5 right-0 min-w-5 rounded-full bg-accent px-1 text-center text-xs font-bold text-on-accent">{bag.count}</span>}</Link>
         </nav>
       </div>
       {!quiet && <nav aria-label="Categories" className="wrap flex gap-6 overflow-x-auto [scrollbar-width:none]"><NavLink to="/shop" className={tab}>All</NavLink>{info.categories.filter((c) => !c.parentId).map((c) => <NavLink key={c.id} to={`/c/${c.slug}`} className={tab}>{c.name}</NavLink>)}</nav>}

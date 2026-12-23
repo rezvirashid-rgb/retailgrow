@@ -1,5 +1,7 @@
 import { Heart, RotateCcw, Store as StoreIcon, Truck } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { fly } from '../lib/fly';
+import { useView } from '../three/stage';
 import { Link, useLoaderData, useSearchParams, type LoaderFunctionArgs, type MetaArgs } from 'react-router';
 import { Grid, Photo, Stars } from '../components/ui';
 import { api, ApiError, signedIn } from '../lib/api';
@@ -15,24 +17,28 @@ export const meta = ({ loaderData: p, matches }: MetaArgs<typeof loader>) => {
   return [{ title: `${p.title} | ${root.info.name}` }, { name: 'description', content: description }, { property: 'og:title', content: p.title }, { property: 'og:description', content: description }, ...(image ? [{ property: 'og:image', content: image }] : []),
     { 'script:ld+json': { '@context': 'https://schema.org', '@type': 'Product', name: p.title, description, image, sku: p.variants[0]?.sku, brand: p.brand ? { '@type': 'Brand', name: p.brand } : undefined, aggregateRating: p.rating ? { '@type': 'AggregateRating', ratingValue: p.rating.average, reviewCount: p.rating.n } : undefined, offers: { '@type': 'AggregateOffer', priceCurrency: root.info.currency.code, lowPrice: p.price, highPrice: p.priceTo, availability: `https://schema.org/${p.inStock ? 'InStock' : 'OutOfStock'}` } } }];
 };
+const Viewer = lazy(() => import('../three/viewer'));
 export default function ProductPage() { const p = useLoaderData<typeof loader>(); return <View key={p.id} p={p} />; }
 
 function View({ p }: { p: Product }) {
   const { info } = useInfo(), money = useMoney(), bag = useBag(), [params, setParams] = useSearchParams();
   const first = p.variants.find((v) => String(v.id) === params.get('v')) ?? p.variants.find((v) => v.stock.state !== 'OUT') ?? p.variants[0];
-  const [chosen, setChosen] = useState(first.id), v = p.variants.find((x) => x.id === chosen) ?? first, [shot, setShot] = useState(0);
+  const [chosen, setChosen] = useState(first.id), v = p.variants.find((x) => x.id === chosen) ?? first, [shot, setShot] = useState(0), solid = useView(), [turning, setTurning] = useState(false), frame = useRef<HTMLDivElement>(null);
   // A photo that belongs to the chosen colour comes first.
   const photos = [...p.images].sort((a, b) => Number(!!b.option && v.options.includes(b.option)) - Number(!!a.option && v.options.includes(a.option))).filter((x) => !x.option || v.options.includes(x.option));
   const gallery = photos.length ? photos : p.images;
   const choose = (at: number, value: string) => { const want = v.options.map((o, i) => (i === at ? value : o)), next = p.variants.find((x) => x.options.every((o, i) => o === want[i])) ?? p.variants.find((x) => x.options[at] === value)!; setChosen(next.id); setShot(0); const q = new URLSearchParams(params); q.set('v', String(next.id)); setParams(q, { replace: true, preventScrollReset: true }); };
   const out = v.stock.state === 'OUT';
-  const add = <button className="btn-brand w-full text-base" disabled={out || !bag.ready || !info.open} onClick={() => bag.add(v.id)}>{out ? 'Out of stock' : 'Add to bag'}</button>;
+  const add = <button className="btn-brand w-full text-base" disabled={out || !bag.ready || !info.open} onClick={() => { bag.add(v.id); const g = gallery[shot] ?? gallery[0]; if (g) fly(img(g.url, 320), frame.current); }}>{out ? 'Out of stock' : 'Add to bag'}</button>;
   return <div className="wrap pt-4">
     <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap gap-x-2 text-sm text-soft">{p.trail.map((t, i) => <span key={t.slug}>{i > 0 && <span aria-hidden className="mr-2">/</span>}<Link to={`/c/${t.slug}`} className="underline-offset-4 hover:underline">{t.name}</Link></span>)}</nav>
     <div className="grid gap-6 md:grid-cols-[1.15fr_1fr] md:gap-10">
       <div className="min-w-0">
-        <div className="aspect-4/5 overflow-hidden rounded-3xl bg-mist"><Photo picture={gallery[shot] ?? gallery[0]} eager sizes="(min-width: 768px) 600px, 100vw" /></div>
-        {gallery.length > 1 && <ul className="mt-3 flex gap-2 overflow-x-auto">{gallery.map((g, i) => <li key={g.url}><button onClick={() => setShot(i)} aria-label={`Photo ${i + 1}`} aria-pressed={i === shot} className="block size-18 overflow-hidden rounded-xl border-2 border-transparent bg-mist aria-pressed:border-ink"><img src={img(g.url, 160)} alt="" className="size-full object-cover" /></button></li>)}</ul>}
+        <div ref={frame} className="relative aspect-4/5 overflow-hidden rounded-3xl bg-mist">
+          {turning && solid && p.model ? <Suspense fallback={<p className="grid size-full place-items-center text-soft">Opening the 3D model…</p>}><Viewer url={p.model} title={p.title} /></Suspense> : <Photo picture={gallery[shot] ?? gallery[0]} eager sizes="(min-width: 768px) 600px, 100vw" />}
+          {solid && p.model && <button type="button" className="chip absolute top-3 right-3 bg-paper" onClick={() => setTurning(!turning)}>{turning ? 'Show the photo' : 'Turn it in 3D'}</button>}
+        </div>
+        {gallery.length > 1 && <ul className="mt-3 flex gap-2 overflow-x-auto">{gallery.map((g, i) => <li key={g.url}><button onClick={() => { setShot(i); setTurning(false); }} aria-label={`Photo ${i + 1}`} aria-pressed={i === shot} className="block size-18 overflow-hidden rounded-xl border-2 border-transparent bg-mist aria-pressed:border-ink"><img src={img(g.url, 160)} alt="" className="size-full object-cover" /></button></li>)}</ul>}
       </div>
       <div className="min-w-0">
         {p.brand && <p className="text-soft">{p.brand}</p>}

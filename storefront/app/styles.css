@@ -41,4 +41,16 @@
 .walk-only { display: none; }
 .three .walk-only { display: grid; }
 
+/* The parcel's road on the order page. */
+.road { position: relative; height: 4.5rem; margin-inline: 1.75rem; }
+.road-line, .road-done { position: absolute; bottom: 0.5rem; left: 0; height: 3px; border-radius: 3px; }
+.road-line { right: 0; background: var(--color-line); }
+.road-done { width: calc(var(--at) * 100%); background: var(--brand); animation: road-draw 1.4s cubic-bezier(.45,0,.2,1) both; }
+.road-stop { position: absolute; bottom: 0.2rem; width: 0.8rem; height: 0.8rem; margin-left: -0.4rem; border-radius: 9999px; }
+.road-parcel { position: absolute; bottom: 1rem; left: calc(var(--at) * 100%); margin-left: -28px; animation: road-go 1.4s cubic-bezier(.45,0,.2,1) both; }
+.road-parcel.moving svg { animation: road-bob 1.6s ease-in-out infinite; }
+@keyframes road-draw { from { width: 0; } }
+@keyframes road-go { from { left: 0; } }
+@keyframes road-bob { 50% { transform: translateY(-4px); } }
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; scroll-behavior: auto !important; } }

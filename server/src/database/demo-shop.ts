@@ -1,4 +1,5 @@
 /** The demo's online shops: drawn product pictures, delivery areas and an open shop for each of the three countries. */
+import { glb, MODELS } from './demo-models';
 import sharp from 'sharp';
 
 const C = { indigo: '#2f4a7a', rust: '#b0522b', ivory: '#e9dfc8', teal: '#005f60', clay: '#b86a45', sand: '#d8bf94', wood: '#8a5a33', leaf: '#5d7a4a', plum: '#6d3f5b', ink: '#2b3536', brass: '#c09a45', white: '#f7f4ec', rose: '#c9707a' };
@@ -58,7 +59,7 @@ export interface DemoSite { cc: string; entityId: number; storeId: number; name:
 export async function seedOnlineShops(base: string, token: string, sites: DemoSite[], log: (s: string) => void) {
   const auth = { authorization: `Bearer ${token}` };
   const send = async (method: string, path: string, body?: unknown) => { const form = body instanceof FormData, r = await fetch(base + path, { method, headers: form ? auth : { ...auth, 'content-type': 'application/json' }, body: form ? body : body === undefined ? undefined : JSON.stringify(body) }), j: any = await r.json(); if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${j.message ?? ''} ${JSON.stringify(j.error ?? '')}`); return j.data; };
-  const upload = async (data: Buffer) => { const f = new FormData(); f.set('file', new Blob([new Uint8Array(data)], { type: 'image/webp' }), 'demo.webp'); return (await send('POST', '/online/files', f)).id as number; };
+  const upload = async (data: Buffer, type = 'image/webp', name = 'demo.webp') => { const f = new FormData(); f.set('file', new Blob([new Uint8Array(data)], { type }), name); return (await send('POST', '/online/files', f)).id as number; };
   for (const c of await send('GET', '/online/categories')) if (ROOMS[c.name]) await send('PATCH', `/online/categories/${c.id}`, { intro: ROOMS[c.name] });
   const rows: { id: number; title: string }[] = await send('GET', '/online/products?limit=100');
   for (const [n, row] of rows.filter((r) => SHAPES[r.title]).entries()) {
@@ -66,7 +67,8 @@ export async function seedOnlineShops(base: string, token: string, sites: DemoSi
     if (colours.length) for (const v of colours) media.push({ fileId: await upload(await photo(row.title, OPTION_COLOURS[v])), alt: `${row.title} in ${v.toLowerCase()}`, optionValue: v });
     else media.push({ fileId: await upload(await photo(row.title)), alt: row.title });
     media.push({ fileId: await upload(await photo(row.title, undefined, true)), alt: `${row.title}, close up` });
-    await send('PATCH', `/online/products/${row.id}`, { media, story: STORIES[row.title] ?? null, featured: n % 3 === 0, online: true });
+    const shape = MODELS[row.title], modelFileId = shape && (await upload(glb(shape()), 'model/gltf-binary', 'demo.glb'));
+    await send('PATCH', `/online/products/${row.id}`, { modelFileId, media, story: STORIES[row.title] ?? null, featured: n % 3 === 0, online: true });
   }
   log(`${rows.length} products shown online`);
   for (const s of sites) {

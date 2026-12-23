@@ -42,7 +42,7 @@ const check = async (name, f) => { try { await f(); console.log(`PASS  ${name}`)
       else { await page.getByLabel('House, road and area').fill('House 1, Road 2'); await page.getByLabel('City').fill(c.city); await page.getByLabel('Postal code').fill(c.postal); if (c.region) await page.getByLabel('State').fill(c.region); await page.getByText(/arrives in/).waitFor(); }
       await page.getByRole('radio', { name: new RegExp(c.pay) }).check(); await page.waitForTimeout(900); await fits(); await shot(`${c.slug}-checkout`);
       await page.getByRole('button', { name: 'Place order' }).click();
-      await page.getByRole('heading', { name: 'Thank you, we have your order' }).waitFor(); await page.getByText(c.symbol).first().waitFor(); await fits(); await shot(`${c.slug}-order`);
+      await page.getByRole('heading', { name: 'Thank you, we have your order' }).waitFor(); await page.locator('[data-parcel="0"]').waitFor(); await page.getByText(c.symbol).first().waitFor(); await fits(); await shot(`${c.slug}-order`);
     });
   }
   await check('filter a category by size, and the choice stays in the address', async () => {
@@ -81,6 +81,14 @@ const check = async (name, f) => { try { await f(); console.log(`PASS  ${name}`)
     await solid.close();
     const still = await browser.newContext({ ...devices['Pixel 7'], reducedMotion: 'reduce' }), q = await still.newPage(); await q.goto(site('nokshi')); await q.getByRole('heading', { level: 1 }).waitFor(); await q.waitForTimeout(800);
     if (await q.locator('canvas').count()) throw new Error('3D ran for a shopper who asked for less motion'); await still.close();
+  });
+  await check('3D: a product with a model can be turned, and adding it sends it to the bag', async () => {
+    const solid = await browser.newContext({ ...devices['Pixel 7'] }), p = await solid.newPage(); p.setDefaultTimeout(30_000);
+    p.on('pageerror', (e) => problems.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') problems.push(`${p.url()} ${m.text()}`); });
+    await p.goto(`${site('nokshi')}/p/clay-table-lamp`); await p.getByRole('button', { name: 'Turn it in 3D' }).click(); await p.getByText('Drag to turn, pinch or scroll to zoom').waitFor();
+    await p.getByRole('application').focus(); await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(500); if (OUT) await p.screenshot({ path: `${OUT}/viewer.png` });
+    await p.locator('div.sticky').getByRole('button', { name: 'Add to bag' }).click(); await p.locator('img[data-flying]').waitFor({ state: 'attached' }); await p.locator('img[data-flying]').waitFor({ state: 'detached' });
+    await p.getByRole('link', { name: 'Bag, 1 items' }).waitFor(); await solid.close();
   });
   if (problems.length) { failed++; console.log(`FAIL  no errors in the browser\n      ${[...new Set(problems)].slice(0, 6).join('\n      ')}`); }
   console.log(failed ? `${failed} failed` : 'All passed');
