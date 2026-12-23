@@ -2,6 +2,7 @@ import { DEFAULT_ROLES, type CountryPack, type Permission } from '@rf/shared';
 import { conflict, notFound, rule } from '../../shared/errors';
 import type { Uow } from '../../shared/uow';
 import * as countries from '../countries/countries.repo';
+import { categories } from '../finance/finance.repo';
 import { seedAccounts } from '../finance/posting.service';
 import { forgetPrincipals } from '../auth/auth.service';
 import * as repo from './settings.repo';
@@ -37,9 +38,13 @@ export async function createEntity(db: Uow, i: EntityInput): Promise<number> {
   const id = await db.insert('LegalEntities', { Code: i.code, Name: i.name, CountryCode: pack.code, PackVersion: c.version, CurrencyCode: pack.currency.code, TaxRegNo: i.taxRegNo, TaxRegion: i.taxRegion, Address: i.address, Phone: i.phone, Email: i.email, SettingsJson: JSON.stringify(i.settings ?? {}) });
   await seedTaxes(db, pack);
   await seedAccounts(db, id);
+  await seedCategories(db);
   await db.insert('PriceLists', { LegalEntityId: id, Name: `${i.name} standard`, CurrencyCode: pack.currency.code, IsDefault: true });
   await db.audit('CREATE', 'LegalEntities', id, { after: i });
   return id;
+}
+async function seedCategories(db: Uow) {
+  if (!(await categories(db)).length) await db.insertMany('ExpenseCategories', ['Rent', 'Utilities', 'Salaries', 'Transport', 'Repairs', 'Marketing', 'Office supplies', 'Bank charges', 'Other'].map((Name) => ({ Name })));
 }
 /** Copies tax rules the tenant does not have yet. Rates the tenant already maintains are left alone. */
 async function seedTaxes(db: Uow, pack: CountryPack) {

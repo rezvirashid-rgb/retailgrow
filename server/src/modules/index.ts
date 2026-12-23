@@ -9,4 +9,5 @@ import { router as customers } from './customers/customers.routes';
 import { router as stock } from './inventory/inventory.routes';
 import { router as sales } from './sales/sales.routes';
 import { router as purchases } from './purchases/purchases.routes';
-export const modules: [string, Router][] = [['/auth', auth], ['/platform', platform], ['/files', files], ['/coupons', coupons], ['/customers', customers], ['/stock', stock], ['', settings], ['', catalog], ['', sales], ['', purchases]];
+import { router as finance } from './finance/finance.routes';
+export const modules: [string, Router][] = [['/auth', auth], ['/platform', platform], ['/files', files], ['/coupons', coupons], ['/customers', customers], ['/stock', stock], ['', settings], ['', catalog], ['', sales], ['', purchases], ['', finance]];
