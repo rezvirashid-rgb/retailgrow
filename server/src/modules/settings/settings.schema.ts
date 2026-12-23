@@ -9,7 +9,7 @@ export const tenantSettings = z.object({
   purchasing: z.object({ approvalAbove: amount.default('0'), matchTolerancePct: z.number().min(0).max(100).default(1), overReceiptPct: z.number().min(0).max(100).default(0) }).prefault({}),
   expenses: z.object({ approvalAbove: amount.default('0') }).prefault({}),
   crm: z.object({ inactiveAfterDays: z.number().int().min(1).max(3650).default(90), slaHours: z.object({ LOW: z.number().default(72), MEDIUM: z.number().default(48), HIGH: z.number().default(24), CRITICAL: z.number().default(4) }).prefault({}) }).prefault({}),
-  marketing: z.object({ attributionDays: z.number().int().min(1).max(90).default(7), maxPerCustomerPerDay: z.number().int().min(1).max(20).default(2), unsubscribeFooter: z.string().max(200).default('Reply STOP to unsubscribe') }).prefault({}),
+  marketing: z.object({ attributionDays: z.number().int().min(1).max(90).default(7), maxPerCustomerPerDay: z.number().int().min(1).max(20).default(2), unsubscribeFooter: z.string().max(200).default('Reply STOP to unsubscribe'), quietFrom: z.number().int().min(0).max(23).nullable().default(21), quietUntil: z.number().int().min(0).max(23).default(8) }).prefault({}),
   retention: z.object({ webhookDays: z.number().int().min(7).max(3650).default(90), notificationDays: z.number().int().min(7).max(3650).default(90) }).prefault({}),
   reportingCurrency: z.string().regex(/^[A-Z]{3}$/).nullable().default(null),
 }).prefault({});

@@ -5,6 +5,10 @@ import { sendSystemMail } from './mailer';
 import { every, on } from './registry';
 // These modules register their own event handlers and schedules.
 import '../modules/crm/crm.service';
+import '../modules/integrations/integrations.service';
+import '../modules/marketing/campaigns.service';
+import '../modules/marketing/delivery.service';
+import '../modules/marketing/loyalty.service';
 import '../modules/notifications/notifications.service';
 import '../modules/reports/reports.service';
 

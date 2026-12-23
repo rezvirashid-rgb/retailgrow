@@ -12,4 +12,6 @@ import { router as purchases } from './purchases/purchases.routes';
 import { router as finance } from './finance/finance.routes';
 import { router as crm } from './crm/crm.routes';
 import { router as reports } from './reports/reports.routes';
-export const modules: [string, Router][] = [['/auth', auth], ['/platform', platform], ['/files', files], ['/coupons', coupons], ['/customers', customers], ['/stock', stock], ['', settings], ['', catalog], ['', sales], ['', purchases], ['', finance], ['', crm], ['', reports]];
+import { router as marketing } from './marketing/marketing.routes';
+import { router as integrations } from './integrations/integrations.routes';
+export const modules: [string, Router][] = [['/auth', auth], ['/platform', platform], ['/files', files], ['/coupons', coupons], ['/customers', customers], ['/stock', stock], ['', settings], ['', catalog], ['', sales], ['', purchases], ['', finance], ['', crm], ['', reports], ['', marketing], ['', integrations]];

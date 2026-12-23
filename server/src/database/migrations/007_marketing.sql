@@ -1,0 +1,47 @@
+-- Loyalty: one programme per legal entity, because a point is worth money in that entity's currency.
+CREATE TABLE dbo.LoyaltyPrograms (
+  TenantId BIGINT NOT NULL REFERENCES dbo.Tenants(Id), Id BIGINT IDENTITY NOT NULL, LegalEntityId BIGINT NOT NULL, Name NVARCHAR(100) NOT NULL, SpendPerPoint DECIMAL(19,4) NOT NULL CHECK (SpendPerPoint > 0), PointValue DECIMAL(19,4) NOT NULL CHECK (PointValue > 0), MinRedeem INT NOT NULL DEFAULT 1, MaxRedeemPct DECIMAL(9,4) NOT NULL DEFAULT 100 CHECK (MaxRedeemPct BETWEEN 0 AND 100),
+  ExpiryMonths INT NULL, TierMonths INT NOT NULL DEFAULT 12, AutoEnrol BIT NOT NULL DEFAULT 1, Status NVARCHAR(10) NOT NULL DEFAULT 'ACTIVE' CHECK (Status IN ('ACTIVE','PAUSED')), RowVer ROWVERSION, PRIMARY KEY (TenantId, Id), UNIQUE (TenantId, LegalEntityId), FOREIGN KEY (TenantId, LegalEntityId) REFERENCES dbo.LegalEntities
+);
+CREATE TABLE dbo.LoyaltyTiers (TenantId BIGINT NOT NULL, Id BIGINT IDENTITY NOT NULL, ProgramId BIGINT NOT NULL, Name NVARCHAR(60) NOT NULL, MinSpend DECIMAL(19,4) NOT NULL, Multiplier DECIMAL(9,4) NOT NULL DEFAULT 1 CHECK (Multiplier BETWEEN 0 AND 100), Perks NVARCHAR(500) NULL, PRIMARY KEY (TenantId, Id), UNIQUE (TenantId, ProgramId, Name), FOREIGN KEY (TenantId, ProgramId) REFERENCES dbo.LoyaltyPrograms);
+-- Points may go below zero when goods are returned after their points were spent. Later points pay that back first.
+CREATE TABLE dbo.LoyaltyAccounts (
+  TenantId BIGINT NOT NULL, Id BIGINT IDENTITY NOT NULL, ProgramId BIGINT NOT NULL, CustomerId BIGINT NOT NULL, Points INT NOT NULL DEFAULT 0, TierId BIGINT NULL, TierUntil DATE NULL, JoinedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), PRIMARY KEY (TenantId, Id), UNIQUE (TenantId, ProgramId, CustomerId), FOREIGN KEY (TenantId, ProgramId) REFERENCES dbo.LoyaltyPrograms, FOREIGN KEY (TenantId, CustomerId) REFERENCES dbo.Customers, FOREIGN KEY (TenantId, TierId) REFERENCES dbo.LoyaltyTiers
+);
+CREATE TABLE dbo.LoyaltyLots (TenantId BIGINT NOT NULL, Id BIGINT IDENTITY NOT NULL, AccountId BIGINT NOT NULL, Points INT NOT NULL, Remaining INT NOT NULL CHECK (Remaining >= 0), ExpiresAt DATETIME2 NULL, SaleId BIGINT NULL, PRIMARY KEY (TenantId, Id), INDEX IX_Lots (TenantId, AccountId, ExpiresAt), INDEX IX_Lots_Exp (TenantId, ExpiresAt) WHERE Remaining > 0, FOREIGN KEY (TenantId, AccountId) REFERENCES dbo.LoyaltyAccounts);
+CREATE TABLE dbo.LoyaltyTransactions (
+  TenantId BIGINT NOT NULL, Id BIGINT IDENTITY NOT NULL, AccountId BIGINT NOT NULL, Type NVARCHAR(10) NOT NULL CHECK (Type IN ('EARN','REDEEM','RESTORE','REVERSE','EXPIRE','ADJUST')), Points INT NOT NULL CHECK (Points <> 0), BalanceAfter INT NOT NULL, SaleId BIGINT NULL, ReturnId BIGINT NULL, Note NVARCHAR(300) NULL, ActorId BIGINT NULL, At DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  CONSTRAINT PK_LoyaltyTx PRIMARY KEY (TenantId, Id), INDEX IX_LTx (TenantId, AccountId, Id), INDEX IX_LTx_Sale (TenantId, SaleId)
+) WITH (LEDGER = ON (APPEND_ONLY = ON));
+
+-- Integrations. Secrets are sealed with AES-256-GCM and never returned by the API.
+CREATE TABLE dbo.IntegrationConfigs (
+  TenantId BIGINT NOT NULL REFERENCES dbo.Tenants(Id), Id BIGINT IDENTITY NOT NULL, PublicId UNIQUEIDENTIFIER NOT NULL DEFAULT NEWID() UNIQUE, Provider NVARCHAR(30) NOT NULL, Kind NVARCHAR(12) NOT NULL CHECK (Kind IN ('PAYMENT','EMAIL','SMS','WHATSAPP')), Name NVARCHAR(100) NOT NULL, Mode NVARCHAR(5) NOT NULL DEFAULT 'TEST' CHECK (Mode IN ('TEST','LIVE')), Status NVARCHAR(10) NOT NULL DEFAULT 'ACTIVE' CHECK (Status IN ('ACTIVE','DISABLED')),
+  SettingsJson NVARCHAR(MAX) NOT NULL DEFAULT '{}', SecretsEnc NVARCHAR(MAX) NULL, LastOkAt DATETIME2 NULL, LastErrorAt DATETIME2 NULL, LastError NVARCHAR(500) NULL, RowVer ROWVERSION, PRIMARY KEY (TenantId, Id), UNIQUE (TenantId, Provider)
+);
+CREATE TABLE dbo.WebhookEvents (
+  TenantId BIGINT NOT NULL, Id BIGINT IDENTITY NOT NULL, IntegrationId BIGINT NOT NULL, EventKey NVARCHAR(200) NOT NULL, Type NVARCHAR(80) NULL, Payload NVARCHAR(MAX) NOT NULL, Status NVARCHAR(10) NOT NULL DEFAULT 'RECEIVED' CHECK (Status IN ('RECEIVED','PROCESSED','IGNORED','FAILED')), Attempts INT NOT NULL DEFAULT 0, Duplicates INT NOT NULL DEFAULT 0, Error NVARCHAR(500) NULL, ReceivedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), ProcessedAt DATETIME2 NULL,
+  PRIMARY KEY (TenantId, Id), UNIQUE (TenantId, IntegrationId, EventKey), INDEX IX_WH (TenantId, Status, ReceivedAt), FOREIGN KEY (TenantId, IntegrationId) REFERENCES dbo.IntegrationConfigs
+);
+CREATE TABLE dbo.PaymentRequests (
+  TenantId BIGINT NOT NULL, Id BIGINT IDENTITY NOT NULL, Token NVARCHAR(60) NOT NULL UNIQUE, OrderId BIGINT NOT NULL, IntegrationId BIGINT NOT NULL, TenderCode NVARCHAR(30) NOT NULL, Provider NVARCHAR(30) NOT NULL, Amount DECIMAL(19,4) NOT NULL CHECK (Amount > 0), CurrencyCode NCHAR(3) NOT NULL, Status NVARCHAR(10) NOT NULL DEFAULT 'PENDING' CHECK (Status IN ('PENDING','PAID','FAILED','EXPIRED','REVIEW')), ProviderRef NVARCHAR(200) NULL, TransactionRef NVARCHAR(200) NULL, CheckoutUrl NVARCHAR(1000) NULL, Error NVARCHAR(500) NULL, ExpiresAt DATETIME2 NOT NULL, CreatedBy BIGINT NULL, CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), PaidAt DATETIME2 NULL,
+  PRIMARY KEY (TenantId, Id), INDEX IX_PReq (TenantId, Status, CreatedAt), INDEX IX_PReq_Order (TenantId, OrderId), FOREIGN KEY (TenantId, OrderId) REFERENCES dbo.Orders, FOREIGN KEY (TenantId, IntegrationId) REFERENCES dbo.IntegrationConfigs
+);
+
+-- Messaging
+CREATE TABLE dbo.MessageTemplates (TenantId BIGINT NOT NULL REFERENCES dbo.Tenants(Id), Id BIGINT IDENTITY NOT NULL, Name NVARCHAR(100) NOT NULL, Channel NVARCHAR(12) NOT NULL CHECK (Channel IN ('EMAIL','SMS','WHATSAPP')), Purpose NVARCHAR(15) NOT NULL DEFAULT 'MARKETING' CHECK (Purpose IN ('MARKETING','TRANSACTIONAL')), CurrentVersion INT NOT NULL DEFAULT 1, Status NVARCHAR(10) NOT NULL DEFAULT 'ACTIVE' CHECK (Status IN ('ACTIVE','ARCHIVED')), RowVer ROWVERSION, PRIMARY KEY (TenantId, Id), UNIQUE (TenantId, Name));
+-- A version never changes, so what was sent can always be shown.
+CREATE TABLE dbo.MessageTemplateVersions (TenantId BIGINT NOT NULL, Id BIGINT IDENTITY NOT NULL, TemplateId BIGINT NOT NULL, Version INT NOT NULL, Subject NVARCHAR(200) NULL, Body NVARCHAR(4000) NOT NULL, ProviderTemplate NVARCHAR(200) NULL, Language NVARCHAR(10) NOT NULL DEFAULT 'en', CreatedBy BIGINT NULL, CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), PRIMARY KEY (TenantId, Id), UNIQUE (TenantId, TemplateId, Version), FOREIGN KEY (TenantId, TemplateId) REFERENCES dbo.MessageTemplates);
+CREATE TABLE dbo.Campaigns (
+  TenantId BIGINT NOT NULL REFERENCES dbo.Tenants(Id), Id BIGINT IDENTITY NOT NULL, Name NVARCHAR(120) NOT NULL, Channel NVARCHAR(12) NOT NULL, GroupId BIGINT NULL, TemplateId BIGINT NOT NULL, TemplateVersion INT NULL, CouponId BIGINT NULL, Timezone NVARCHAR(60) NOT NULL, ScheduledAt DATETIME2 NULL, Budget DECIMAL(19,4) NULL, CostPerMessage DECIMAL(19,4) NOT NULL DEFAULT 0, CurrencyCode NCHAR(3) NOT NULL, RatePerMinute INT NOT NULL DEFAULT 300 CHECK (RatePerMinute BETWEEN 1 AND 6000),
+  Status NVARCHAR(10) NOT NULL DEFAULT 'DRAFT' CHECK (Status IN ('DRAFT','PENDING','SCHEDULED','SENDING','PAUSED','SENT','CANCELLED')), CreatedBy BIGINT NULL, ApprovedBy BIGINT NULL, StartedAt DATETIME2 NULL, FinishedAt DATETIME2 NULL, CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), RowVer ROWVERSION,
+  PRIMARY KEY (TenantId, Id), INDEX IX_Camp (TenantId, Status, ScheduledAt), FOREIGN KEY (TenantId, GroupId) REFERENCES dbo.CustomerGroups, FOREIGN KEY (TenantId, TemplateId) REFERENCES dbo.MessageTemplates, FOREIGN KEY (TenantId, CouponId) REFERENCES dbo.Coupons
+);
+CREATE TABLE dbo.Messages (
+  TenantId BIGINT NOT NULL, Id BIGINT IDENTITY NOT NULL, CampaignId BIGINT NULL, CustomerId BIGINT NOT NULL, Channel NVARCHAR(12) NOT NULL, Purpose NVARCHAR(15) NOT NULL DEFAULT 'MARKETING', TemplateId BIGINT NOT NULL, TemplateVersion INT NOT NULL, Address NVARCHAR(200) NULL, Subject NVARCHAR(200) NULL, Body NVARCHAR(MAX) NULL,
+  Status NVARCHAR(10) NOT NULL DEFAULT 'QUEUED' CHECK (Status IN ('QUEUED','SENDING','SENT','DELIVERED','READ','FAILED','SUPPRESSED')), Reason NVARCHAR(300) NULL, Provider NVARCHAR(30) NULL, ProviderRef NVARCHAR(200) NULL, Cost DECIMAL(19,4) NOT NULL DEFAULT 0, CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), ClaimedAt DATETIME2 NULL, SentAt DATETIME2 NULL, DeliveredAt DATETIME2 NULL, ReadAt DATETIME2 NULL, SaleId BIGINT NULL, SaleAmount DECIMAL(19,4) NULL, CreatedBy BIGINT NULL,
+  PRIMARY KEY (TenantId, Id), INDEX IX_Msg_Camp (TenantId, CampaignId, Status), INDEX IX_Msg_Cust (TenantId, CustomerId, SentAt), INDEX IX_Msg_Ref (TenantId, Provider, ProviderRef), FOREIGN KEY (TenantId, CampaignId) REFERENCES dbo.Campaigns, FOREIGN KEY (TenantId, CustomerId) REFERENCES dbo.Customers
+);
+CREATE UNIQUE INDEX UX_Msg_Once ON dbo.Messages (TenantId, CampaignId, CustomerId) WHERE CampaignId IS NOT NULL;
+CREATE UNIQUE INDEX UX_Msg_Sale ON dbo.Messages (TenantId, SaleId) WHERE SaleId IS NOT NULL;
+GO

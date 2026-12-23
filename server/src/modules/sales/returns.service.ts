@@ -5,6 +5,7 @@ import type { Row, Uow } from '../../shared/uow';
 import { nextTaxNumber, storeContext } from '../countries/countries.service';
 import { post, type PostLine } from '../finance/posting.service';
 import { varianceLines } from '../inventory/inventory.service';
+import * as loyalty from '../marketing/loyalty.service';
 import { activeWarehouse, moveStock, receiveCost } from '../inventory/stock.service';
 import { getSettings } from '../settings/settings.service';
 import * as repo from './sales.repo';
@@ -60,7 +61,7 @@ async function evaluate(db: Uow, s: Row, req: Pick<ReturnInput, 'lines' | 'refun
     const wanted: Plan[] = [];
     for (const r of req.refunds) {
       if (D(r.amount).lte(0)) continue;
-      const t = r.method === 'CREDIT' ? { code: 'CREDIT', label: 'Customer account', kind: 'CREDIT' } : pack.tenders.find((x) => x.code === r.method);
+      const t = r.method === 'CREDIT' ? { code: 'CREDIT', label: 'Customer account', kind: 'CREDIT' } : r.method === 'POINTS' ? loyalty.POINTS : pack.tenders.find((x) => x.code === r.method);
       if (!t) throw rule('UNKNOWN_TENDER', `${r.method} is not accepted here`);
       if (t.kind === 'CREDIT' && !s.customerId) throw rule('CUSTOMER_REQUIRED', 'Only a named customer can be refunded to their account');
       wanted.push({ kind: t.kind, code: t.code, label: t.label, amount: D(r.amount), paymentId: null, reference: r.reference ?? null });
@@ -69,6 +70,9 @@ async function evaluate(db: Uow, s: Row, req: Pick<ReturnInput, 'lines' | 'refun
     // Money for unpaid credit was never received, so that part can only reduce what the customer owes.
     const owed = sum(plan.filter((p) => p.kind === 'CREDIT').map((p) => p.amount));
     if (sum(wanted.filter((w) => w.kind === 'CREDIT').map((w) => w.amount)).lt(owed)) throw rule('CREDIT_FIRST', `${owed.toFixed(dp)} of this sale was on credit and must go back to the customer’s account`);
+    // Points are given back as points: never turned into cash, and never handed out in place of it.
+    const points = (x: Plan[]) => sum(x.filter((p) => p.kind === 'POINTS').map((p) => p.amount));
+    if (!points(wanted).eq(points(plan))) throw rule('POINTS_FIRST', points(plan).gt(0) ? `${points(plan).toFixed(dp)} of this sale was paid with points and must go back as points` : 'This sale was not paid with points');
     const shape = (x: Plan[]) => JSON.stringify([...x.reduce((m, p) => m.set(p.code, (m.get(p.code) ?? D(0)).plus(p.amount)), new Map<string, Decimal>())].sort());
     changed = shape(wanted) !== shape(plan);
     if (changed) { plan = wanted; } else plan = plan.map((p) => ({ ...p, reference: wanted.find((w) => w.code === p.code)?.reference ?? null }));
@@ -115,6 +119,8 @@ async function complete(db: Uow, id: number, terminalId: number | null, approved
   }
   const taxable = sum(v.lines.map((l) => l.taxable)), tax = sum(v.lines.map((l) => l.tax));
   gl.push({ account: 'SALES_RETURNS', debit: taxable }, { account: 'OUTPUT_TAX', debit: tax }, { account: 'ROUNDING', debit: e.roundOff }, ...plan.map((p): PostLine => ({ account: TENDER_ACCOUNT[p.kind], credit: p.amount, party: p.kind === 'CREDIT' ? { type: 'CUSTOMER', id: s.customerId } : null })));
+  const paidPoints = (await repo.payments(db, s.id)).find((p) => p.kind === 'POINTS' && p.status === 'CAPTURED');
+  gl.push(...await loyalty.onReturn(db, s, id, { before: D(s.returnedTotal), now: total, pointsRefund: sum(plan.filter((p) => p.kind === 'POINTS').map((p) => p.amount)), pointsPaid: D(paidPoints?.amount ?? 0), pointsRefundedBefore: D(paidPoints?.refundedAmount ?? 0) }));
   await post(db, { entityId: entity.id, storeId: s.storeId, date: ctx.today, sourceType: 'Return', sourceId: id, memo: `${number} for ${s.number}`, lines: gl });
   await recordTaxes(db, { entityId: entity.id, storeId: s.storeId, docType: 'RETURN', docId: id, date: ctx.today }, v.lines.map((l) => ({ taxCode: l.line.taxCode, components: l.components })), -1);
   // When the method changed, still mark the original payments as refunded so they cannot be refunded twice.

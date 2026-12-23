@@ -5,6 +5,7 @@ import type { Row, Uow } from '../../shared/uow';
 import { nextTaxNumber, type EntityContext } from '../countries/countries.service';
 import * as customers from '../customers/customers.repo';
 import { post, type PostLine } from '../finance/posting.service';
+import * as loyalty from '../marketing/loyalty.service';
 import { averageCosts, moveStock, type Move } from '../inventory/stock.service';
 import { redeem } from '../promotions/promotions.service';
 import { getSettings } from '../settings/settings.service';
@@ -25,9 +26,9 @@ export const TENDER_ACCOUNT: Record<string, string> = { CASH: 'CASH', CARD: 'CAR
 export interface Tender { code: string; label: string; kind: string; amount: Decimal; reference: string | null }
 
 /** Checks tenders against the total. Only cash may exceed what is due; the rest comes back as change. */
-export function settle(pack: CountryPack, payments: PaymentInput[], due: Decimal): { tenders: Tender[]; paid: Decimal; change: Decimal; short: Decimal } {
+export function settle(pack: CountryPack, payments: PaymentInput[], due: Decimal, points = false): { tenders: Tender[]; paid: Decimal; change: Decimal; short: Decimal } {
   const list = payments.map((p): Tender => {
-    const t = pack.tenders.find((x) => x.code === p.method);
+    const t = points && p.method === 'POINTS' ? loyalty.POINTS : pack.tenders.find((x) => x.code === p.method);
     if (!t) throw rule('UNKNOWN_TENDER', `${p.method} is not accepted here`);
     if (D(p.amount).decimalPlaces() > pack.currency.decimals) throw rule('BAD_AMOUNT', `${pack.currency.code} amounts use ${pack.currency.decimals} decimals`);
     return { code: t.code, label: t.label, kind: t.kind, amount: D(p.amount), reference: p.reference ?? null };
@@ -37,7 +38,7 @@ export function settle(pack: CountryPack, payments: PaymentInput[], due: Decimal
   if (change.lte(0)) return { tenders: list, paid, change: D(0), short: change.neg() };
   let left = change;
   for (const t of list.filter((x) => x.kind === 'CASH')) { const cut = left.lt(t.amount) ? left : t.amount; t.amount = t.amount.minus(cut); left = left.minus(cut); }
-  if (left.gt(0)) throw rule('OVERPAID', 'Card and wallet payments cannot be more than the amount due');
+  if (left.gt(0)) throw rule('OVERPAID', 'Only cash can be more than the amount due. Card, wallet and points payments cannot be more than the amount due');
   return { tenders: list.filter((t) => t.amount.gt(0)), paid, change, short: D(0) };
 }
 
@@ -58,7 +59,9 @@ export async function createSale(db: Uow, storeId: number, i: CheckoutInput, o: 
   const kinds = i.payments.filter((x) => D(x.amount).gt(0)).map((x) => pack.tenders.find((t) => t.code === x.method)?.kind);
   const allCash = kinds.length > 0 && kinds.every((k) => k === 'CASH') && !i.credit && deposit.isZero();
   const total = o.offline ? D(o.offline.total) : allCash ? p.cashTotal : cart.total, exact = cart.total.minus(cart.roundOff), roundOff = total.minus(exact);
-  const { tenders, change, short } = settle(pack, i.payments, total.minus(deposit));
+  const { tenders, change, short } = settle(pack, i.payments, total.minus(deposit), !o.offline);
+  const member = await loyalty.open(db, entity.id, customer?.id ?? null), inPoints = sum(tenders.filter((t) => t.kind === 'POINTS').map((t) => t.amount));
+  const redeemed = await loyalty.redeemable(db, member, inPoints, total), pointsEarned = loyalty.earned(member, cart.taxable, total, inPoints);
   if (short.gt(0) && !i.credit && !o.offline) throw rule('PAYMENT_SHORT', `${pack.currency.symbol} ${short.toFixed(pack.currency.decimals)} is still to be paid`, { short: short.toFixed(4) });
   if (short.gt(0) && !customer) throw rule('CUSTOMER_REQUIRED', 'Add a customer to sell on credit');
   if (short.gt(0) && !committed) {
@@ -76,10 +79,11 @@ export async function createSale(db: Uow, storeId: number, i: CheckoutInput, o: 
   const unitCost = i.items.map((x, n) => (p.rows[n].trackStock ? D(costs.get(x.variantId) ?? 0) : D(0))), lineCost = i.items.map((x, n) => round(unitCost[n].times(x.quantity), 4)), costTotal = sum(lineCost);
   const cashier = o.offline?.cashier ?? { id: db.ctx.userId, name: db.ctx.userName };
   const doc = invoiceDocument(p, { number, fiscalYear, at, total, roundOff, buyer, terminal, cashier: cashier.name, tenders: [...deposits.map((d) => ({ code: d.tenderCode, label: `${d.tenderCode} (deposit)`, kind: d.kind, amount: d.left, reference: d.reference })), ...tenders], change, credit: short, items: i.items, note: i.note ?? null });
+  if (member) doc.loyalty = { earned: pointsEarned, redeemed, balance: member.account.points - redeemed + pointsEarned };
 
   const saleId = await db.insert('Sales', { Number: number, LegalEntityId: entity.id, StoreId: storeId, WarehouseId: warehouseId, TerminalId: terminal?.id, ShiftId: shift?.id, OrderId: o.order?.id, CustomerId: customer?.id, CashierId: cashier.id, CashierName: cashier.name, Channel: channel,
     BusinessDate: p.today, SoldAt: at, LocalHour: localHour(at, store.timezone), FiscalYear: fiscalYear, CurrencyCode: pack.currency.code, CountryCode: entity.countryCode, PackVersion: entity.packVersion, Subtotal: cart.subtotal, Discount: cart.discount, Taxable: cart.taxable, Tax: cart.tax, RoundOff: roundOff, Total: total,
-    Paid: total.minus(short), ChangeDue: change, CreditAmount: short, CostTotal: costTotal, TaxExempt: p.exempt, SnapshotJson: JSON.stringify(doc), ApprovedBy: o.approvedBy?.id, ClientRef: i.clientRef, Note: i.note });
+    Paid: total.minus(short), ChangeDue: change, CreditAmount: short, CostTotal: costTotal, PointsEarned: pointsEarned, PointsRedeemed: redeemed, TaxExempt: p.exempt, SnapshotJson: JSON.stringify(doc), ApprovedBy: o.approvedBy?.id, ClientRef: i.clientRef, Note: i.note });
   await db.insertMany('SaleLines', i.items.map((x, n) => {
     const v = p.rows[n], l = cart.lines[n], days = v.returnableDays ?? settings.returns.windowDays;
     return { SaleId: saleId, LineNumber: n + 1, VariantId: x.variantId, ProductId: v.productId, SKU: v.sku, Title: v.title, VariantName: v.name, HsCode: v.hsCode, Unit: v.unit, Quantity: D(x.quantity), ListPrice: v.price ?? x.unitPrice ?? 0, UnitPrice: D(x.unitPrice ?? v.price ?? 0), Gross: l.gross, LineDiscount: l.lineDiscount, OrderDiscount: l.orderDiscount,
@@ -88,6 +92,7 @@ export async function createSale(db: Uow, storeId: number, i: CheckoutInput, o: 
   await recordTaxes(db, { entityId: entity.id, storeId, docType: 'SALE', docId: saleId, date: p.today }, i.items.map((_, n) => ({ taxCode: p.rows[n].taxCode, components: cart.lines[n].components })), 1);
   await db.insertMany('Payments', tenders.map((t) => ({ StoreId: storeId, SaleId: saleId, OrderId: o.order?.id ?? null, ShiftId: shift?.id ?? null, TenderCode: t.code, Kind: t.kind, Amount: t.amount, Reference: t.reference, ActorId: db.ctx.userId })));
   if (deposits.length) await repo.attachPayments(db, o.order!.id, saleId);
+  await loyalty.onSale(db, member, saleId, redeemed, pointsEarned);
   await redeem(db, saleId, customer?.id ?? null, cart.appliedOffers, committed);
 
   const moves: Move[] = i.items.flatMap((x, n) => {
@@ -104,12 +109,12 @@ export async function createSale(db: Uow, storeId: number, i: CheckoutInput, o: 
     ...tenders.map((t) => ({ account: TENDER_ACCOUNT[t.kind], debit: t.amount })), { account: 'DEPOSITS', debit: deposit },
     { account: 'AR', debit: short, party: customer ? { type: 'CUSTOMER' as const, id: customer.id } : null },
     { account: 'DISCOUNTS', debit: grossEx.minus(cart.taxable) }, { account: 'SALES', credit: grossEx }, { account: 'OUTPUT_TAX', credit: cart.tax }, { account: 'ROUNDING', credit: roundOff },
-    { account: 'COGS', debit: costTotal }, { account: 'INVENTORY', credit: costTotal },
+    { account: 'COGS', debit: costTotal }, { account: 'INVENTORY', credit: costTotal }, ...loyalty.saleLines(member, pointsEarned),
   ];
   await post(db, { entityId: entity.id, storeId, date: p.today, sourceType: 'Sale', sourceId: saleId, memo: number, shiftIfClosed: committed, lines });
   await db.audit('CREATE', 'Sales', saleId, { after: { number, total, items: i.items.length, payments: tenders.map((t) => ({ method: t.code, amount: t.amount })), credit: short, approvedBy: o.approvedBy?.name, reasons: p.needsApproval }, storeId });
   await db.emit('sale.completed', { saleId, storeId, customerId: customer?.id ?? null });
-  return { id: saleId, saleId, number, invoiceNumber: number, status: 'COMPLETED', subtotal: cart.subtotal.toFixed(4), discount: cart.discount.toFixed(4), tax: cart.tax.toFixed(4), total: total.toFixed(4), paid: total.minus(short).toFixed(4), change: change.toFixed(4), credit: short.toFixed(4), paymentStatus: short.gt(0) ? (short.eq(total) ? 'UNPAID' : 'PARTIAL') : 'PAID', currency: pack.currency.code, computedTotal: cart.total.toFixed(4) };
+  return { id: saleId, saleId, number, invoiceNumber: number, status: 'COMPLETED', subtotal: cart.subtotal.toFixed(4), discount: cart.discount.toFixed(4), tax: cart.tax.toFixed(4), total: total.toFixed(4), paid: total.minus(short).toFixed(4), change: change.toFixed(4), credit: short.toFixed(4), paymentStatus: short.gt(0) ? (short.eq(total) ? 'UNPAID' : 'PARTIAL') : 'PAID', currency: pack.currency.code, computedTotal: cart.total.toFixed(4), loyalty: doc.loyalty ?? null };
 }
 
 const buyerOf = (i: CartRequest, c: Row | null) => (c || i.buyer?.name || i.buyer?.taxRegNo ? { name: i.buyer?.name ?? c?.name ?? null, phone: i.buyer?.phone ?? c?.phone ?? null, address: i.buyer?.address ?? null, taxRegNo: i.buyer?.taxRegNo ?? c?.taxRegNo ?? null, certificate: c?.taxExempt ? c.exemptCertificate : null } : null);

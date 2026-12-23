@@ -13,4 +13,5 @@ export interface InvoiceDocument {
   taxSummary: { label: string; rate: string; taxable: string; amount: string }[];
   payments: { label: string; amount: string; reference: string | null }[]; paid: string; change: string; credit: string;
   amountInWords: string | null; note: string | null;
+  loyalty?: { earned: number; redeemed: number; balance: number };
 }
