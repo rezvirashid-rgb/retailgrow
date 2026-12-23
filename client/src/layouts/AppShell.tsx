@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Check, CheckCheck, ChevronsUpDown, LogOut, Menu as MenuIcon, Monitor, Moon, Search, Store as StoreIcon, Sun, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { NAV } from '@/app/nav';
 import { useAuth, useSession } from '@/app/session';
@@ -16,13 +16,15 @@ import { CommandPalette } from './CommandPalette';
 
 export const useMenu = () => { const { can, me } = useSession(); return NAV.map((g) => ({ ...g, items: g.items.filter((i) => can(i.perm) && (!i.feature || me.plan.features.includes(i.feature))) })).filter((g) => g.items.length); };
 
-export function AppShell() {
+export const AppShell = () => <Gate><Frame /></Gate>;
+/** Lets only a signed-in person with their own password through. */
+export function Gate({ children }: { children: ReactNode }) {
   const auth = useAuth(), at = useLocation();
   if (auth.status === 'loading') return <div className="grid min-h-dvh place-items-center" role="status" aria-label="Opening your shop"><Mark className="size-12 animate-pulse" /></div>;
   if (auth.status === 'failed') return <main className="grid min-h-dvh place-items-center"><Failed error={auth.error} onRetry={auth.retry} /></main>;
   if (auth.status === 'out') return <Navigate to={`/sign-in${at.pathname === '/' ? '' : `?to=${encodeURIComponent(at.pathname + at.search)}`}`} replace />;
   if (auth.me.user.mustChangePassword) return <FirstPassword />;
-  return <Frame />;
+  return children;
 }
 function Frame() {
   const [nav, setNav] = useState(false), [finding, setFinding] = useState(false), at = useLocation(), menu = useMenu(), { me } = useSession();

@@ -6,7 +6,7 @@ import { IconButton } from './ui';
 /** Native dialogs give focus trapping, Escape and an inert background for free. */
 export function Dialog({ open, onClose, title, children, footer, side, size = 'md' }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; side?: boolean; size?: 'sm' | 'md' | 'lg' }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current; if (!d) return; if (open && !d.open) d.showModal(); if (!open && d.open) d.close(); }, [open]);
+  useEffect(() => { const d = ref.current; if (!d) return; if (open && !d.open) { const first = d.contains(document.activeElement) ? document.activeElement as HTMLElement : null; d.showModal(); /* The browser would pick the close button over autoFocus. */ first?.focus(); } if (!open && d.open) d.close(); }, [open]);
   if (!open) return null;
   return (
     <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}

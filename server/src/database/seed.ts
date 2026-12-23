@@ -116,6 +116,11 @@ for (const { s, at, recent } of visits) {
 }
 /** Minutes east of UTC on that day, as milliseconds. */
 function offset(tz: string, day: string) { const at = new Date(`${day}T12:00:00Z`), p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at).map((x) => [x.type, x.value])); return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - at.getTime(); }
+// A cashier for the first store, a supervisor PIN and a live coupon, so approvals and discounts can be tried at the till.
+{ const main = api(), role = (await main.get('/roles')).find((r: any) => r.name === 'Cashier'), hire = await main.post('/employees', { name: 'Tania Akter', designation: 'Cashier', storeId: t.storeId, login: { email: 'cashier@demo.test', roles: [{ roleId: role.id, storeId: t.storeId }] } });
+  const own = await send('POST', '/auth/login', { email: 'cashier@demo.test', password: hire.temporaryPassword }); await send('POST', '/auth/change-password', { current: hire.temporaryPassword, password: PASSWORD }, { authorization: `Bearer ${own.accessToken}` });
+  await main.post('/auth/pin', { pin: '2468', password: PASSWORD });
+  const { id } = await main.post('/coupons', { code: 'WELCOME10', name: 'Welcome offer', type: 'PERCENT', value: '10', startsAt: new Date().toISOString() }); for (const action of ['submit', 'approve']) await main.post(`/coupons/${id}/actions`, { action }); }
 await drain(t.tenantId); for (const job of ['analytics.rebuild', 'analytics.customers', 'stock.low']) await runSchedule(job, t.tenantId);
-console.log(`Done: ${sales} sales and ${returns} returns (${short} visits found an item out of stock).\nOwner: owner@demo.test\nPlatform admin: admin@demo.test\nPassword: ${process.env.SEED_PASSWORD ? '(SEED_PASSWORD)' : PASSWORD}`);
+console.log(`Done: ${sales} sales and ${returns} returns (${short} visits found an item out of stock).\nOwner: owner@demo.test (approval PIN 2468)\nCashier: cashier@demo.test\nCoupon: WELCOME10\nPlatform admin: admin@demo.test\nPassword: ${process.env.SEED_PASSWORD ? '(SEED_PASSWORD)' : PASSWORD}`);
 await new Promise((r) => server.close(r)); await closePools(); await closeRedis(); process.exit(0);

@@ -111,3 +111,10 @@
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
 @media (forced-colors: active) { .card { border-color: CanvasText; } }
+
+/* Printing: only the document in .print-root goes to paper, always in black on white. */
+.print-root { display: none; }
+@media print {
+  body > :not(.print-root) { display: none !important; }
+  .print-root { display: block; color: #000; background: #fff; }
+}
