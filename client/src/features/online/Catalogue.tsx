@@ -9,7 +9,7 @@ import { Badge, Button, errorText, Form, IconButton, Input, TextArea } from '@/c
 import { api } from '@/services/api';
 import { Check } from './api';
 
-interface Row { id: number; title: string; categoryName: string; online: boolean; featured: boolean; hasModel: boolean; priced: boolean; photo: string | null }
+interface Row { id: number; title: string; categoryName: string; online: boolean; featured: boolean; hasModel: boolean; priced: boolean; noPriceIn: string | null; photo: string | null }
 interface Media { fileId: number; url: string; alt: string | null; optionValue: string | null }
 interface Detail { id: number; title: string; options: { name: string; values: string[] }[]; slug: string; online: boolean; featured: boolean; story: string | null; modelFileId: number | null; media: Media[]; mainPhoto: string | null }
 const src = (url: string) => `/api/v1${url.replace(/\/\d+\.webp$/, '/160.webp')}`;
@@ -23,7 +23,7 @@ export function OnlineProducts() {
     columns={[
       { key: 'title', header: 'Product', sort: 'title', cell: (r) => <span className="flex items-center gap-3">{r.photo ? <img src={src(r.photo)} alt="" className="size-10 rounded-md object-cover" /> : <span className="grid size-10 place-items-center rounded-md bg-sunken"><ImagePlus className="size-4 text-faint" aria-hidden /></span>}<button className="text-left font-semibold" onClick={() => setOpen(r.id)}>{r.title}</button></span> },
       { key: 'categoryName', header: 'Category', sort: 'categoryName', cell: (r) => r.categoryName },
-      { key: 'has', header: 'Details', cell: (r) => <span className="flex flex-wrap gap-1.5">{!r.priced && <Badge tone="bad">No price</Badge>}{!r.photo && <Badge tone="warn">No photo</Badge>}{r.hasModel && <Badge tone="brand">3D</Badge>}{r.featured && <Badge tone="accent">Featured</Badge>}</span> },
+      { key: 'has', header: 'Details', cell: (r) => <span className="flex flex-wrap gap-1.5">{!r.priced ? <Badge tone="bad">No price</Badge> : r.noPriceIn && <Badge tone="bad">No {r.noPriceIn} price</Badge>}{!r.photo && <Badge tone="warn">No photo</Badge>}{r.hasModel && <Badge tone="brand">3D</Badge>}{r.featured && <Badge tone="accent">Featured</Badge>}</span> },
       { key: 'online', header: 'Online', sort: 'online', align: 'right', cell: (r) => <Button size="sm" aria-pressed={r.online} variant={r.online ? 'primary' : 'secondary'} onClick={() => void show(r)}>{r.online ? 'Online' : 'Hidden'}</Button> },
     ]} />
     {open && <Edit id={open} onClose={() => setOpen(null)} onDone={() => { void done(); setOpen(null); }} />}

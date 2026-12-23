@@ -9,7 +9,7 @@ export async function ask<T>(request: Request, path: string): Promise<T> {
   const res = await fetch(`${API}/shop${path}`, { headers, signal: AbortSignal.timeout(15_000) }).catch(() => null);
   const body: any = await res?.json().catch(() => null);
   if (!res || !body) throw new ShopError(502, 'OFFLINE', 'The shop cannot be reached right now.');
-  if (!res.ok) throw new ShopError(res.status, body.error?.code ?? 'ERROR', body.error?.message ?? 'Something went wrong');
+  if (!res.ok) throw new ShopError(res.status, body.error?.code ?? 'ERROR', body.message ?? body.error?.message ?? 'Something went wrong');
   return body.data as T;
 }
 /** For loaders: the refusal becomes the page's status. */

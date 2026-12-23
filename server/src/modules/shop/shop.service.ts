@@ -19,7 +19,6 @@ import { offersFor } from '../promotions/promotions.service';
 import * as orders from '../sales/orders.service';
 import { price, type Priced } from '../sales/pricing.service';
 import { about, card, level, model, paymentChoices, picture, published, type Published } from './catalogue';
-import { settingsOf } from './settings';
 import * as repo from './shop.repo';
 import type { Item, Query } from './search';
 
@@ -168,14 +167,14 @@ export async function payOnline(ref: ShopRef, token: string, gatewayId: number):
 async function orderOf(ref: ShopRef, token: string): Promise<Row> { const o = /^[\w-]{20,40}$/.test(token) ? await withTenant(systemCtx(ref.tenantId, 'shop-order'), (db) => repo.orderByToken(db, ref.id, token)) : null; if (!o) throw notFound('Order'); return o; }
 /** The order page. Its address holds an unguessable word, so a guest can open it without signing in. */
 export async function track(ref: ShopRef, token: string, check = false) {
-  const o = await orderOf(ref, token), ctx = systemCtx(ref.tenantId, 'shop-track');
+  const o = await orderOf(ref, token), ctx = systemCtx(ref.tenantId, 'shop-track'), { gateways } = await published(ref);
   if (check) { const r = await withTenant(ctx, (db) => repo.openRequest(db, o.id)); if (r?.status === 'PENDING') await confirm(ctx, r.id).catch((e) => { if (!(e instanceof OutboundError)) throw e; }); }
   return withTenant(ctx, async (db) => {
-    const x = await db.get('Orders', o.id), { pack } = await entityContext(db, x.legalEntityId), store = await countries.store(db, x.storeId), lines = await repo.orderLines(db, x.id), due = D(x.total).minus(x.paidTotal), shop = await db.get('OnlineShops', ref.id), s = settingsOf(shop.settings), waiting = (await repo.openRequest(db, x.id)), claim = x.paymentClaim as { method: string; reference: string } | null, label = (c: string) => (c === 'POINTS' ? 'Points' : pack.tenders.find((t) => t.code === c)?.label ?? c);
+    const x = await db.get('Orders', o.id), { pack } = await entityContext(db, x.legalEntityId), store = await countries.store(db, x.storeId), lines = await repo.orderLines(db, x.id), due = D(x.total).minus(x.paidTotal), shop = await db.get('OnlineShops', ref.id), waiting = (await repo.openRequest(db, x.id)), claim = x.paymentClaim as { method: string; reference: string } | null, label = (c: string) => (c === 'POINTS' ? 'Points' : pack.tenders.find((t) => t.code === c)?.label ?? c);
     return { token, number: x.number, status: x.status, fulfilment: x.fulfilment, placedAt: x.createdAt, promisedAt: x.promisedAt, currency: pack.currency, name: x.contactName, phone: x.contactPhone, address: x.address, store: x.fulfilment === 'PICKUP' ? { name: store!.name, address: store!.address, phone: store!.phone } : null, giftNote: x.giftNote,
       lines: lines.filter((l) => l.kind !== 'CHARGE').map((l) => ({ title: l.title, options: l.optionValues ?? [], slug: l.online ? l.slug : null, productId: l.productId, quantity: Number(l.quantity), total: Number(l.total) })), charges: lines.filter((l) => l.kind === 'CHARGE').map((l) => ({ title: l.title, total: Number(l.total) })), subtotal: Number(x.subtotal), discount: Number(x.discount), tax: Number(x.tax), total: Number(x.total), paid: Number(x.paidTotal), due: Number(due), pricesIncludeTax: pack.pricesIncludeTax, taxName: pack.taxName,
       payments: (await repo.paymentsOf(db, x.id)).map((r) => ({ label: label(r.tenderCode), amount: Number(r.amount) })), claim: claim ? { label: label(claim.method), reference: claim.reference } : null, payOnDelivery: !!x.payOnDelivery, checking: waiting?.status === 'PENDING' && new Date(waiting.expiresAt) > new Date(),
-      canPay: x.status !== 'CANCELLED' && due.gt(0) && !claim && s.gateways.length > 0, canCancel: canCancel(x, await repo.paymentsOf(db, x.id)), courier: x.courier, trackingNo: x.trackingNo, invoice: x.saleId ? (await repo.invoiceNo(db, x.saleId))?.number ?? null : null, steps: await repo.timeline(db, x.id), url: `${shopUrl(shop.slug)}/order/${token}` };
+      online: gateways, canPay: x.status !== 'CANCELLED' && due.gt(0) && !claim && gateways.length > 0, canCancel: canCancel(x, await repo.paymentsOf(db, x.id)), courier: x.courier, trackingNo: x.trackingNo, invoice: x.saleId ? (await repo.invoiceNo(db, x.saleId))?.number ?? null : null, steps: await repo.timeline(db, x.id), url: `${shopUrl(shop.slug)}/order/${token}` };
   });
 }
 /** Until money has moved, the shopper may cancel without asking anyone. */

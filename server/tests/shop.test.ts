@@ -95,7 +95,7 @@ describe('buying', () => {
   });
   it('pays online, and lets a store hand the order over', async () => {
     const o = await openShop(), p = await product(o.s, { price: '100', stock: '9' }), g = (await o.s.api.put('/integrations', { provider: 'SIMULATOR_PAY' })).id; await o.save({ settings: { gateways: [g] } }); await publish(o, p);
-    const items = [{ variantId: p.variantId, quantity: 1 }], r = ok(await order(o.web, items, { fulfilment: 'PICKUP', storeId: o.s.storeId, address: null, pay: { type: 'ONLINE', gatewayId: g } })); expect(r.pay.url).toContain(`/order/${r.token}`); expect(ok(await o.web('POST', `/orders/${r.token}/check`))).toMatchObject({ paid: 100, due: 0 });
+    const items = [{ variantId: p.variantId, quantity: 1 }], r = ok(await order(o.web, items, { fulfilment: 'PICKUP', storeId: o.s.storeId, address: null, pay: { type: 'ONLINE', gatewayId: g } })); expect(r.pay.url).toContain(`/order/${r.token}`); expect((await o.web('GET', `/orders/${r.token}`)).data).toMatchObject({ canPay: true, online: [{ id: g }] }); expect(ok(await o.web('POST', `/orders/${r.token}/check`))).toMatchObject({ paid: 100, due: 0 });
     const row = (await o.s.api.get('/orders'))[0]; await o.s.api.post(`/orders/${row.id}/actions`, { action: 'complete' }); expect(ok(await o.web('GET', `/orders/${r.token}`)).status).toBe('COMPLETED'); await healthy(o.s);
   });
   it('limits what a stranger can do', async () => {
