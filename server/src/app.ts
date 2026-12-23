@@ -21,6 +21,8 @@ export function createApp() {
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY);
   app.use(correlation);
+  // While stopping, each answer also closes its connection, so no request arrives on a socket that is about to go.
+  app.use((_q, r, next) => { if (state.draining) r.setHeader('Connection', 'close'); next(); });
   app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], styleSrc: ["'self'", "'unsafe-inline'"], connectSrc: ["'self'"], objectSrc: ["'none'"], frameAncestors: ["'none'"], upgradeInsecureRequests: isProd ? [] : null } }, crossOriginResourcePolicy: { policy: 'same-site' } }));
   app.use(cors({ origin: env.CORS_ORIGINS, credentials: true, exposedHeaders: ['X-Correlation-Id', 'Content-Disposition', 'Idempotent-Replay'] }));
 

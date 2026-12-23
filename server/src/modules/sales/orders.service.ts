@@ -53,7 +53,7 @@ async function invoice(db: Uow, o: Row, i: { payments?: PaymentInput[]; terminal
   return s;
 }
 export async function act(db: Uow, id: number, i: { action: 'pack' | 'ship' | 'complete' | 'cancel'; payments?: PaymentInput[]; terminalId?: number | null; courier?: string | null; trackingNo?: string | null; note?: string | null }): Promise<Row> {
-  const o = await locked(db, id); let sale: Row | null = null;
+  const o = await locked(db, id); let sale: Row | null = null; if (i.terminalId) await terminalOf(db, i.terminalId, o.storeId);
   const go = async (from: string[], to: string, extra = {}) => { await db.transition('Orders', id, from, to, extra, i.note); await db.audit(i.action.toUpperCase(), 'Orders', id, { storeId: o.storeId }); await db.emit('order.status', { orderId: id, status: to }); };
   if (i.action === 'pack') await go(['CONFIRMED'], 'PACKED');
   else if (i.action === 'ship') {

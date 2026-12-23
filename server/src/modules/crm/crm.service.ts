@@ -14,10 +14,14 @@ import { compile, rules, type SegmentRules } from './segments.repo';
 export interface FollowUpInput { title: string; notes?: string | null; customerId?: number | null; relatedType?: 'ORDER' | 'COMPLAINT' | 'SALE' | null; relatedId?: number | null; ownerId?: number; dueAt: string; remindAt?: string | null; priority?: string }
 export const seesAll = (db: Uow) => can(db.ctx, 'followups.all');
 async function ownTask(db: Uow, id: number) { const f = await db.get('FollowUps', id, 'Follow-up'); if (f.ownerId !== db.ctx.userId && f.createdBy !== db.ctx.userId && !seesAll(db)) throw forbidden('This follow-up belongs to someone else'); return f; }
+async function related(db: Uow, i: Partial<FollowUpInput>): Promise<Row | null> {
+  if (!i.relatedType !== !i.relatedId) throw badRequest('Choose the related record');
+  return i.relatedId ? db.get({ ORDER: 'Orders', COMPLAINT: 'Complaints', SALE: 'Sales' }[i.relatedType!], i.relatedId, 'Related record') : null;
+}
 export async function createFollowUp(db: Uow, i: FollowUpInput, previousId?: number) {
   const ownerId = i.ownerId ?? db.ctx.userId!; if (ownerId !== db.ctx.userId && !seesAll(db)) throw forbidden('You can only add follow-ups for yourself');
-  if (i.relatedType && !i.relatedId) throw badRequest('Choose the related record'); let customerId = i.customerId;
-  if (i.relatedId) { const r = await db.get({ ORDER: 'Orders', COMPLAINT: 'Complaints', SALE: 'Sales' }[i.relatedType!], i.relatedId, 'Related record'); customerId ??= r.customerId; }
+  let customerId = i.customerId; if (customerId) await db.get('Customers', customerId, 'Customer');
+  const linked = await related(db, i); customerId ??= linked?.customerId;
   if ((await db.get('Users', ownerId, 'Person')).status !== 'ACTIVE') throw rule('INACTIVE_USER', 'That person’s login is not active');
   const id = await db.insert('FollowUps', { Title: i.title, Notes: i.notes, CustomerId: customerId, RelatedType: i.relatedType, RelatedId: i.relatedId, OwnerId: ownerId, DueAt: new Date(i.dueAt), RemindAt: i.remindAt ? new Date(i.remindAt) : null, Priority: i.priority ?? 'MEDIUM', PreviousId: previousId, CreatedBy: db.ctx.userId, CreatedByName: db.ctx.userName });
   await db.audit('CREATE', 'FollowUps', id, { after: i }); if (ownerId !== db.ctx.userId) await notify(db, [ownerId], { type: 'FOLLOW_UP', title: `${db.ctx.userName} gave you a follow-up: ${i.title}`, link: `/follow-ups/${id}`, key: `followup:new:${id}` });
@@ -25,7 +29,8 @@ export async function createFollowUp(db: Uow, i: FollowUpInput, previousId?: num
 }
 export async function updateFollowUp(db: Uow, id: number, i: Partial<FollowUpInput> & { rowVer?: string | null }) {
   const f = await ownTask(db, id); if (f.status !== 'OPEN') throw rule('CLOSED', 'This follow-up is already closed'); if (i.ownerId && i.ownerId !== f.ownerId && !seesAll(db)) throw forbidden('Only a manager can reassign follow-ups');
-  await db.update('FollowUps', id, { Title: i.title, Notes: i.notes, OwnerId: i.ownerId, DueAt: i.dueAt && new Date(i.dueAt), RemindAt: i.remindAt === undefined ? undefined : i.remindAt && new Date(i.remindAt), RemindedAt: i.dueAt || i.remindAt ? null : undefined, Priority: i.priority }, i.rowVer);
+  if (i.customerId) await db.get('Customers', i.customerId, 'Customer'); await related(db, i);
+  await db.update('FollowUps', id, { Title: i.title, Notes: i.notes, CustomerId: i.customerId, RelatedType: i.relatedType, RelatedId: i.relatedId, OwnerId: i.ownerId, DueAt: i.dueAt && new Date(i.dueAt), RemindAt: i.remindAt === undefined ? undefined : i.remindAt && new Date(i.remindAt), RemindedAt: i.dueAt || i.remindAt ? null : undefined, Priority: i.priority }, i.rowVer);
   await db.audit('UPDATE', 'FollowUps', id, { before: f, after: i }); if (i.ownerId && i.ownerId !== f.ownerId) await notify(db, [i.ownerId], { type: 'FOLLOW_UP', title: `A follow-up was passed to you: ${f.title}`, link: `/follow-ups/${id}`, key: `followup:owner:${id}:${i.ownerId}:${Date.now()}` });
 }
 export async function closeFollowUp(db: Uow, id: number, i: { action: 'done' | 'cancel'; outcome: string; next?: FollowUpInput | null }) {

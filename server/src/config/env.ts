@@ -22,6 +22,8 @@ const schema = z.object({
   STORAGE_DIR: z.string().default('./storage'),
   SMTP_URL: z.string().optional().transform((v) => v || undefined),
   TRUST_PROXY: z.coerce.number().default(0),
+  /** How long to keep serving after a stop signal, so a load balancer notices first. */
+  DRAIN_SECONDS: z.coerce.number().min(0).max(20).default(5),
   METRICS_TOKEN: z.string().optional().transform((v) => v || undefined),
   LOG_LEVEL: z.string().default('info'),
 });

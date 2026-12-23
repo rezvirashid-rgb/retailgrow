@@ -1,6 +1,6 @@
 # Build progress
 
-Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md).
+Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md); the online shop is in [ONLINE-SHOP-PLAN.md](ONLINE-SHOP-PLAN.md).
 
 | Milestone | Server | Web app |
 |---|---|---|
@@ -12,13 +12,22 @@ Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md).
 | 5 CRM, follow-ups, complaints, analytics | Done | Done |
 | 6 Campaigns, loyalty, integrations, webhooks | Done | Done |
 | 7 Offline POS, plans, super-admin, public API | Done | Done |
-| 8 Hardening, load, restore drill, docs | In progress: image, Compose, CI, load test and the [20-task shop test](SHOP-TEST.md) done | |
+| 8 Hardening, load, restore drill, docs | Done: image, CI, load test, [20-task shop test](SHOP-TEST.md), security sweep, restore drill. Open: runbook, coverage matrix | |
+
+| Online shop step | State |
+|---|---|
+| 0 Safety work | Done |
+| 1 Shop API | In progress |
+| 2 Storefront without 3D | |
+| 3 3D rooms | |
+| 4 Back-office screens, demo shop | |
+| 5 Joined test, guide | |
 
 A page appears in the menu (`client/src/app/nav.ts`) only once it exists.
 
 ## Not verified yet
-- Still to do in milestone 8: security sweep of every route, restore drill, coverage matrix, runbook, browser tests for Nepal and the US.
-- On shutdown, a request that arrives as an idle connection closes can be dropped; the client must retry.
+- Browser tests for Nepal and the US, coverage matrix, runbook.
+- On shutdown the server reports not ready and keeps serving for `DRAIN_SECONDS`. Behind a load balancer nothing is lost; without one, a connection opened at the instant the port closes is refused.
 - Live payment and messaging providers were only tested against stand-ins. bKash, Nagad, SSLCommerz and Fonepay are recorded by hand.
 
 ## Findings that shape the code
@@ -31,3 +40,6 @@ A page appears in the menu (`client/src/app/nav.ts`) only once it exists.
 ## Run it locally
 SQL Server 2022 on 1433 and Redis on 6379, then copy `server/.env.example` to `server/.env` and fill it in.
 `npm run migrate`, `npm run seed` (demo business in Bangladesh, Nepal and the US; prints the logins), `npm run dev`.
+
+## Backups
+`npx tsx src/cli.ts backup` writes a checksummed backup on the database server. `npx tsx src/cli.ts drill [file]` restores it beside the live database, checks it for damage, checks that the books balance and stock matches its movements, then removes the copy. In the image: `node dist/cli.js backup`. Back up the `storage` folder too, and keep a copy of `ENCRYPTION_KEY` somewhere else: without it, saved provider keys cannot be read.

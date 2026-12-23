@@ -28,6 +28,7 @@ export async function actTransfer(db: Uow, id: number, i: { action: 'approve' | 
   const f = await activeWarehouse(db, t.fromWarehouseId), to = await activeWarehouse(db, t.toWarehouseId), lines = await repo.transferLines(db, id);
   const go = async (from: string[], status: string, extra = {}) => { await db.transition('StockTransfers', id, from, status, extra, i.note); await db.audit(i.action.toUpperCase(), 'StockTransfers', id, { after: { lines: i.lines, note: i.note }, storeId: i.action === 'receive' ? to.storeId : f.storeId }); };
   const given = (l: Row) => i.lines?.find((x) => x.lineId === l.id);
+  if (!can(db.ctx, 'stock.transfer', f.storeId) && !can(db.ctx, 'stock.transfer', to.storeId)) throw notFound('Transfer');
   if (i.lines?.some((x) => !lines.some((l) => l.id === x.lineId))) throw badRequest('A line does not belong to this transfer');
   if (i.action === 'approve' || i.action === 'reject') { requirePerm(db.ctx, 'stock.transfer_approve', f.storeId); await go(['REQUESTED'], i.action === 'approve' ? 'APPROVED' : 'REJECTED'); }
   else if (i.action === 'cancel') { requirePerm(db.ctx, 'stock.transfer', f.storeId); await go(['REQUESTED', 'APPROVED'], 'CANCELLED'); }

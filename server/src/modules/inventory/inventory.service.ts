@@ -79,6 +79,7 @@ export async function setLevels(db: Uow, i: { warehouseId: number; variantId: nu
 }
 /** CSV columns: sku, quantity, unitCost. */
 export async function importOpening(db: Uow, warehouseId: number, rows: Record<string, string>[], dryRun: boolean) {
+  requirePerm(db.ctx, 'stock.adjust', (await db.get('Warehouses', warehouseId, 'Warehouse')).storeId);
   const errors: { row: number; message: string }[] = [], lines: AdjustLine[] = [], seen = new Set<string>();
   for (const [n, r] of rows.entries()) {
     const bad = (message: string) => errors.push({ row: n + 2, message });

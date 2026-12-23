@@ -8,7 +8,7 @@ import { sha256 } from '../shared/crypto';
 
 const adminConfig = (database: string): sql.config => ({
   server: env.DB_HOST, port: env.DB_PORT, user: env.DB_ADMIN_USER, password: env.DB_ADMIN_PASSWORD, database,
-  options: { encrypt: true, trustServerCertificate: env.DB_TRUST_CERT }, pool: { max: 1, min: 0 }, requestTimeout: 120000,
+  options: { encrypt: true, trustServerCertificate: env.DB_TRUST_CERT }, pool: { max: 1, min: 0 }, requestTimeout: 600000,
 });
 export const openAdmin = (database: string) => new sql.ConnectionPool(adminConfig(database)).connect();
 const quote = (v: string) => `'${v.replace(/'/g, "''")}'`;

@@ -153,7 +153,7 @@ export async function payExpense(db: Uow, id: number, i: { method: string; termi
   await db.audit('PAY', 'Expenses', id, { after: { method: t.code }, storeId: x.storeId });
 }
 export async function actExpense(db: Uow, id: number, i: { action: 'approve' | 'reject' | 'pay' | 'void'; method?: string | null; terminalId?: number | null; reference?: string | null; note?: string | null }) {
-  const x = await db.get('Expenses', id, 'Expense'); requirePerm(db.ctx, i.action === 'pay' ? 'expenses.write' : 'expenses.approve', x.storeId);
+  const x = await db.get('Expenses', id, 'Expense'); requirePerm(db.ctx, i.action === 'pay' ? 'expenses.write' : 'expenses.approve', x.storeId); if (i.terminalId) await terminalOf(db, i.terminalId, x.storeId);
   if (i.action === 'approve') { await approve(db, id, db.ctx.userId); await db.audit('APPROVE', 'Expenses', id, { storeId: x.storeId }); }
   else if (i.action === 'pay') { if (!i.method) throw badRequest('Choose how it was paid'); await payExpense(db, id, { method: i.method, terminalId: i.terminalId, reference: i.reference }); }
   else if (i.action === 'reject') { await db.transition('Expenses', id, ['PENDING'], 'REJECTED', { ApprovedBy: db.ctx.userId }, i.note); await db.audit('REJECT', 'Expenses', id, { after: { note: i.note }, storeId: x.storeId }); }

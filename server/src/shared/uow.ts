@@ -133,8 +133,14 @@ export class Uow {
 const RETRYABLE = new Set([1205, 3960]);
 export class RetrySignal extends Error {}
 
+let running = 0;
+/** Resolves when no transaction is open, so the pools can close without cutting one off. */
+export const idle = async () => { while (running) await new Promise((r) => setTimeout(r, 50)); };
 async function run<T>(pool: Promise<sql.ConnectionPool>, ctx: Ctx, fn: (db: Uow) => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
+  running++; try { return await attempt(pool, ctx, fn); } finally { running--; }
+}
+async function attempt<T>(pool: Promise<sql.ConnectionPool>, ctx: Ctx, fn: (db: Uow) => Promise<T>): Promise<T> {
+  for (let round = 1; ; round++) {
     const tx = new sql.Transaction(await pool);
     let aborted = false;
     tx.on('rollback', (a: boolean) => { aborted = aborted || a; });
@@ -151,7 +157,7 @@ async function run<T>(pool: Promise<sql.ConnectionPool>, ctx: Ctx, fn: (db: Uow)
     } catch (e: any) {
       if (!aborted) await tx.rollback().catch(() => {});
       // A deadlock victim was rolled back completely, so repeating the whole unit is safe.
-      if ((RETRYABLE.has(e?.number) || e instanceof RetrySignal) && attempt < 5) { await new Promise((r) => setTimeout(r, 15 * attempt + Math.random() * 40)); continue; }
+      if ((RETRYABLE.has(e?.number) || e instanceof RetrySignal) && round < 5) { await new Promise((r) => setTimeout(r, 15 * round + Math.random() * 40)); continue; }
       throw translateDbError(e);
     }
   }
