@@ -12,7 +12,7 @@ Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md); the 
 | 5 CRM, follow-ups, complaints, analytics | Done | Done |
 | 6 Campaigns, loyalty, integrations, webhooks | Done | Done |
 | 7 Offline POS, plans, super-admin, public API | Done | Done |
-| 8 Hardening, load, restore drill, docs | Done: image, CI, load test, [20-task shop test](SHOP-TEST.md), security sweep, restore drill. Open: runbook, coverage matrix | |
+| 8 Hardening, load, restore drill, docs | Done: image, CI, load test, [20-task shop test](SHOP-TEST.md), security sweep, restore drill. [runbook](RUNBOOK.md), [coverage](coverage.md) | |
 
 | Online shop step | State |
 |---|---|
@@ -21,13 +21,14 @@ Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md); the 
 | 2 Storefront without 3D | Done: `storefront/`, browser test `e2e/storefront.cjs` buys in all three countries on a phone-sized screen |
 | 3 3D rooms | Done: street, six rooms, product viewer (four demo models), flying bag, parcel tracker. Smoothness was not tried on a real phone |
 | 4 Back-office screens | Done: setup and opening, delivery areas, look, words, own domain, products shown online with photos and 3D model, rooms, reviews, payment check on the order, online figures. `e2e/shop-open.cjs` opens a new business's shop from the screens alone |
-| 4 Back-office screens, demo shop | |
-| 5 Joined test, guide | |
+| 5 Joined test, guide | Done: `e2e/joined.cjs` 15 of 15 on a fresh install, `e2e/access.cjs` clean, [guide](ONLINE-SHOP-GUIDE.md) |
 
 A page appears in the menu (`client/src/app/nav.ts`) only once it exists.
 
 ## Not verified yet
-- Coverage matrix, runbook. Back-office browser tests for Nepal and the US. The online shop was not tried on a real phone.
+- Till and back-office browser tests for Nepal and the US. The online shop was not tried on a real phone.
+- Nepal CBMS connector (promised in PLAN.md): needs the specification from `ird.gov.np`.
+- Docker image rebuilt and smoke-tested on an empty database after step 5.
 - On shutdown the server reports not ready and keeps serving for `DRAIN_SECONDS`. Behind a load balancer nothing is lost; without one, a connection opened at the instant the port closes is refused.
 - Live payment and messaging providers were only tested against stand-ins. bKash, Nagad, SSLCommerz and Fonepay are recorded by hand.
 
