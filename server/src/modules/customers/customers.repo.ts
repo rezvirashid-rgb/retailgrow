@@ -1,10 +1,12 @@
 import type { PageQuery, Row, Uow } from '../../shared/uow';
+/** Text that could be part of a phone number. Codes such as CMP-000001 are not. */
+export const phonePattern = (text: string) => { const digits = text.replace(/\D/g, '').replace(/^0+/, ''); return /[a-z]/i.test(text) || digits.length < 3 ? null : `%${digits}%`; };
 export const list = (db: Uow, q: PageQuery & { status?: string; groupId?: number; tag?: string }) => db.page({
   select: `c.Id, c.Code, c.Name, c.Phone, c.Email, c.TagsJson, c.Source, c.Status, c.CreditLimit, c.TaxExempt, c.CreatedAt, x.Orders, x.LastPurchaseAt`,
   from: `dbo.Customers c OUTER APPLY (SELECT COUNT(*) Orders, MAX(SoldAt) LastPurchaseAt FROM dbo.Sales s WHERE s.TenantId = c.TenantId AND s.CustomerId = c.Id) x`, query: q, sort: { name: 'c.Name', code: 'c.Code', createdAt: 'c.CreatedAt', lastPurchaseAt: 'x.LastPurchaseAt', orders: 'x.Orders', status: 'c.Status' }, defaultSort: 'c.Name', tie: 'c.Id',
-  params: { s: q.search ? `%${q.search}%` : null, digits: q.search?.replace(/\D/g, '') ? `%${q.search.replace(/\D/g, '').replace(/^0+/, '')}%` : null, status: q.status, groupId: q.groupId, tag: q.tag },
+  params: { s: q.search ? `%${q.search}%` : null, digits: q.search ? phonePattern(q.search) : null, status: q.status, groupId: q.groupId, tag: q.tag },
   where: ['c.TenantId = @tid', q.status && 'c.Status = @status', q.groupId && 'EXISTS (SELECT 1 FROM dbo.CustomerGroupMembers m WHERE m.TenantId = c.TenantId AND m.GroupId = @groupId AND m.CustomerId = c.Id)', q.tag && 'EXISTS (SELECT 1 FROM OPENJSON(c.TagsJson) t WHERE t.value = @tag)',
-    q.search && `(c.Name LIKE @s OR c.Code LIKE @s OR c.Email LIKE @s${(q.search.match(/\d/g) ?? []).length >= 3 ? ' OR c.PhoneNorm LIKE @digits' : ''})`] });
+    q.search && `(c.Name LIKE @s OR c.Code LIKE @s OR c.Email LIKE @s${phonePattern(q.search) ? ' OR c.PhoneNorm LIKE @digits' : ''})`] });
 /** Fast lookup for the till. */
 export const lookup = (db: Uow, search: string) => { const digits = search.replace(/\D/g, '').replace(/^0+/, ''); return db.q(`SELECT TOP 12 Id, Code, Name, Phone, Email, TaxRegNo, TaxExempt, ExemptUntil, CreditLimit, Status, BirthDate FROM dbo.Customers WHERE TenantId = @tid AND Status <> 'BLOCKED' AND (Name LIKE @s OR Code = @exact${digits.length >= 3 ? ' OR PhoneNorm LIKE @d' : ''}) ORDER BY Name`, { s: `%${search}%`, exact: search, d: `%${digits}%` }); };
 export const matches = (db: Uow, o: { phone: string | null; email: string | null; notId: number | null }) => db.q(`SELECT TOP 5 Id, Code, Name, Phone, Email FROM dbo.Customers WHERE TenantId = @tid AND (@notId IS NULL OR Id <> @notId) AND ((@phone IS NOT NULL AND PhoneNorm = @phone) OR (@email IS NOT NULL AND Email = @email))`, o);

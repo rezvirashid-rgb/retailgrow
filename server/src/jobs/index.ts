@@ -3,6 +3,10 @@ import { expireOrders } from '../modules/sales/orders.service';
 import { cleanup } from './jobs.repo';
 import { sendSystemMail } from './mailer';
 import { every, on } from './registry';
+// These modules register their own event handlers and schedules.
+import '../modules/crm/crm.service';
+import '../modules/notifications/notifications.service';
+import '../modules/reports/reports.service';
 
 on('email.system', async (_ctx, p) => { await sendSystemMail(p); });
 every('cleanup', 24 * 60, (ctx) => withPlatform(ctx, cleanup));

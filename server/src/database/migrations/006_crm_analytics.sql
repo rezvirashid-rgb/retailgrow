@@ -1,0 +1,29 @@
+CREATE TABLE dbo.FollowUps (
+  TenantId BIGINT NOT NULL REFERENCES dbo.Tenants(Id), Id BIGINT IDENTITY NOT NULL, Title NVARCHAR(200) NOT NULL, Notes NVARCHAR(2000) NULL, CustomerId BIGINT NULL, RelatedType NVARCHAR(12) NULL CHECK (RelatedType IN ('ORDER','COMPLAINT','SALE')), RelatedId BIGINT NULL, OwnerId BIGINT NOT NULL, DueAt DATETIME2 NOT NULL, RemindAt DATETIME2 NULL, RemindedAt DATETIME2 NULL,
+  Priority NVARCHAR(8) NOT NULL DEFAULT 'MEDIUM' CHECK (Priority IN ('LOW','MEDIUM','HIGH')), Status NVARCHAR(10) NOT NULL DEFAULT 'OPEN' CHECK (Status IN ('OPEN','DONE','CANCELLED')), Outcome NVARCHAR(1000) NULL, PreviousId BIGINT NULL, CompletedAt DATETIME2 NULL, CreatedBy BIGINT NULL, CreatedByName NVARCHAR(120) NULL, CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), RowVer ROWVERSION,
+  PRIMARY KEY (TenantId, Id), INDEX IX_FU_Owner (TenantId, OwnerId, Status, DueAt), INDEX IX_FU_Cust (TenantId, CustomerId), INDEX IX_FU_Due (TenantId, Status, DueAt), FOREIGN KEY (TenantId, CustomerId) REFERENCES dbo.Customers, FOREIGN KEY (TenantId, OwnerId) REFERENCES dbo.Users
+);
+CREATE TABLE dbo.Complaints (
+  TenantId BIGINT NOT NULL REFERENCES dbo.Tenants(Id), Id BIGINT IDENTITY NOT NULL, Number NVARCHAR(20) NOT NULL, StoreId BIGINT NOT NULL, CustomerId BIGINT NOT NULL, SaleId BIGINT NULL, Category NVARCHAR(40) NOT NULL, Severity NVARCHAR(8) NOT NULL CHECK (Severity IN ('LOW','MEDIUM','HIGH','CRITICAL')), Subject NVARCHAR(200) NOT NULL, Description NVARCHAR(4000) NOT NULL, AssigneeId BIGINT NULL,
+  Status NVARCHAR(12) NOT NULL DEFAULT 'OPEN' CHECK (Status IN ('OPEN','IN_PROGRESS','WAITING','RESOLVED','CLOSED')), SlaDueAt DATETIME2 NOT NULL, BreachNotifiedAt DATETIME2 NULL, Resolution NVARCHAR(2000) NULL, ResolvedAt DATETIME2 NULL, Rating TINYINT NULL CHECK (Rating BETWEEN 1 AND 5), Feedback NVARCHAR(1000) NULL, CreatedBy BIGINT NULL, CreatedByName NVARCHAR(120) NULL, CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), RowVer ROWVERSION,
+  PRIMARY KEY (TenantId, Id), UNIQUE (TenantId, Number), INDEX IX_Cmp (TenantId, StoreId, Status, SlaDueAt), INDEX IX_Cmp_Cust (TenantId, CustomerId), FOREIGN KEY (TenantId, StoreId) REFERENCES dbo.Stores, FOREIGN KEY (TenantId, CustomerId) REFERENCES dbo.Customers, FOREIGN KEY (TenantId, SaleId) REFERENCES dbo.Sales, FOREIGN KEY (TenantId, AssigneeId) REFERENCES dbo.Users
+);
+CREATE TABLE dbo.Notifications (
+  TenantId BIGINT NOT NULL REFERENCES dbo.Tenants(Id), Id BIGINT IDENTITY NOT NULL, UserId BIGINT NOT NULL, Type NVARCHAR(30) NOT NULL, Title NVARCHAR(200) NOT NULL, Body NVARCHAR(500) NULL, Link NVARCHAR(200) NULL, DedupeKey NVARCHAR(120) NOT NULL, ReadAt DATETIME2 NULL, CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  PRIMARY KEY (TenantId, Id), UNIQUE (TenantId, UserId, DedupeKey), INDEX IX_Notif (TenantId, UserId, ReadAt, Id), FOREIGN KEY (TenantId, UserId) REFERENCES dbo.Users
+);
+CREATE TABLE dbo.NotificationPreferences (TenantId BIGINT NOT NULL, UserId BIGINT NOT NULL, Type NVARCHAR(30) NOT NULL, InApp BIT NOT NULL DEFAULT 1, Email BIT NOT NULL DEFAULT 0, PRIMARY KEY (TenantId, UserId, Type), FOREIGN KEY (TenantId, UserId) REFERENCES dbo.Users);
+-- Aggregates. A store-day is rebuilt from the documents whenever something in it changes, so it cannot drift.
+CREATE TABLE dbo.AnalyticsDirty (TenantId BIGINT NOT NULL REFERENCES dbo.Tenants(Id), StoreId BIGINT NOT NULL, BusinessDate DATE NOT NULL, PRIMARY KEY (TenantId, StoreId, BusinessDate));
+CREATE TABLE dbo.DailySales (
+  TenantId BIGINT NOT NULL REFERENCES dbo.Tenants(Id), Id BIGINT IDENTITY NOT NULL, StoreId BIGINT NOT NULL, BusinessDate DATE NOT NULL, CashierId BIGINT NULL, Channel NVARCHAR(12) NOT NULL, LocalHour TINYINT NOT NULL, CurrencyCode NCHAR(3) NOT NULL, Orders INT NOT NULL, Units DECIMAL(19,4) NOT NULL, Gross DECIMAL(19,4) NOT NULL, Discount DECIMAL(19,4) NOT NULL, Net DECIMAL(19,4) NOT NULL, Tax DECIMAL(19,4) NOT NULL, Total DECIMAL(19,4) NOT NULL, Cost DECIMAL(19,4) NOT NULL,
+  Returns INT NOT NULL, ReturnNet DECIMAL(19,4) NOT NULL, ReturnTax DECIMAL(19,4) NOT NULL, ReturnTotal DECIMAL(19,4) NOT NULL, ReturnCost DECIMAL(19,4) NOT NULL, PRIMARY KEY (TenantId, Id), INDEX IX_DS (TenantId, StoreId, BusinessDate), INDEX IX_DS_Date (TenantId, BusinessDate)
+);
+CREATE TABLE dbo.DailyProductSales (
+  TenantId BIGINT NOT NULL REFERENCES dbo.Tenants(Id), Id BIGINT IDENTITY NOT NULL, StoreId BIGINT NOT NULL, BusinessDate DATE NOT NULL, ProductId BIGINT NOT NULL, VariantId BIGINT NOT NULL, CurrencyCode NCHAR(3) NOT NULL, Units DECIMAL(19,4) NOT NULL, Net DECIMAL(19,4) NOT NULL, Cost DECIMAL(19,4) NOT NULL, ReturnUnits DECIMAL(19,4) NOT NULL, ReturnNet DECIMAL(19,4) NOT NULL, ReturnCost DECIMAL(19,4) NOT NULL,
+  PRIMARY KEY (TenantId, Id), INDEX IX_DPS (TenantId, StoreId, BusinessDate), INDEX IX_DPS_Date (TenantId, BusinessDate) INCLUDE (ProductId, VariantId, CurrencyCode, Units, Net, Cost, ReturnUnits, ReturnNet, ReturnCost)
+);
+CREATE TABLE dbo.CustomerStats (
+  TenantId BIGINT NOT NULL, CustomerId BIGINT NOT NULL, CurrencyCode NCHAR(3) NOT NULL, Orders INT NOT NULL, Spent DECIMAL(19,4) NOT NULL, FirstAt DATETIME2 NOT NULL, LastAt DATETIME2 NOT NULL, R TINYINT NULL, F TINYINT NULL, M TINYINT NULL, Rfm NVARCHAR(20) NULL, PRIMARY KEY (TenantId, CustomerId, CurrencyCode), INDEX IX_CS (TenantId, LastAt), FOREIGN KEY (TenantId, CustomerId) REFERENCES dbo.Customers
+);
+GO

@@ -1,4 +1,4 @@
-import { D, addDays, amountInWords, formatBikramSambat, round, sum, type CountryPack, type Decimal, type InvoiceDocument, type Offer } from '@rf/shared';
+import { D, addDays, amountInWords, formatBikramSambat, localHour, round, sum, type CountryPack, type Decimal, type InvoiceDocument, type Offer } from '@rf/shared';
 import { can, requirePerm } from '../../shared/context';
 import { conflict, notFound, rule } from '../../shared/errors';
 import type { Row, Uow } from '../../shared/uow';
@@ -78,7 +78,7 @@ export async function createSale(db: Uow, storeId: number, i: CheckoutInput, o: 
   const doc = invoiceDocument(p, { number, fiscalYear, at, total, roundOff, buyer, terminal, cashier: cashier.name, tenders: [...deposits.map((d) => ({ code: d.tenderCode, label: `${d.tenderCode} (deposit)`, kind: d.kind, amount: d.left, reference: d.reference })), ...tenders], change, credit: short, items: i.items, note: i.note ?? null });
 
   const saleId = await db.insert('Sales', { Number: number, LegalEntityId: entity.id, StoreId: storeId, WarehouseId: warehouseId, TerminalId: terminal?.id, ShiftId: shift?.id, OrderId: o.order?.id, CustomerId: customer?.id, CashierId: cashier.id, CashierName: cashier.name, Channel: channel,
-    BusinessDate: p.today, SoldAt: at, FiscalYear: fiscalYear, CurrencyCode: pack.currency.code, CountryCode: entity.countryCode, PackVersion: entity.packVersion, Subtotal: cart.subtotal, Discount: cart.discount, Taxable: cart.taxable, Tax: cart.tax, RoundOff: roundOff, Total: total,
+    BusinessDate: p.today, SoldAt: at, LocalHour: localHour(at, store.timezone), FiscalYear: fiscalYear, CurrencyCode: pack.currency.code, CountryCode: entity.countryCode, PackVersion: entity.packVersion, Subtotal: cart.subtotal, Discount: cart.discount, Taxable: cart.taxable, Tax: cart.tax, RoundOff: roundOff, Total: total,
     Paid: total.minus(short), ChangeDue: change, CreditAmount: short, CostTotal: costTotal, TaxExempt: p.exempt, SnapshotJson: JSON.stringify(doc), ApprovedBy: o.approvedBy?.id, ClientRef: i.clientRef, Note: i.note });
   await db.insertMany('SaleLines', i.items.map((x, n) => {
     const v = p.rows[n], l = cart.lines[n], days = v.returnableDays ?? settings.returns.windowDays;

@@ -8,18 +8,23 @@ import * as repo from './jobs.repo';
 export interface JobMeta { key: string; attempt: number }
 /** Handlers may run more than once for the same message, so each must be safe to repeat. */
 export type Handler = (ctx: Ctx, payload: any, meta: JobMeta) => Promise<void>;
-const handlers = new Map<string, Handler>();
-export const on = (topic: string, h: Handler) => { if (handlers.has(topic)) throw new Error(`Duplicate handler for ${topic}`); handlers.set(topic, h); };
+const handlers = new Map<string, Handler[]>();
+/** Several parts of the system may react to one event. */
+export const on = (topic: string, h: Handler) => { handlers.set(topic, [...(handlers.get(topic) ?? []), h]); };
+/** Events recorded for the audit trail or for webhooks that need no work of their own. */
+const everyEvent: Handler[] = [];
+export const onAny = (h: (ctx: Ctx, payload: any, meta: JobMeta & { topic: string }) => Promise<void>) => { everyEvent.push(h as Handler); };
 export interface Schedule { name: string; everyMinutes: number; run: (ctx: Ctx) => Promise<unknown> }
 export const schedules: Schedule[] = [];
 export const every = (name: string, everyMinutes: number, run: Schedule['run']) => { schedules.push({ name, everyMinutes, run }); };
 
 const platform = () => platformCtx(null, 'Jobs', `jobs-${randomUUID().slice(0, 8)}`, null);
 export async function runMessage(m: { tenantId: number; id: number; topic: string; payload: any }, attempt = 1, final = true) {
-  const h = handlers.get(m.topic), key = `${m.tenantId}:${m.id}`;
-  if (!h) { logger.warn({ topic: m.topic }, 'no handler for topic'); return; }
-  try { await h(systemCtx(m.tenantId, `msg-${key}`), m.payload, { key, attempt }); }
-  catch (e: any) {
+  const list = [...(handlers.get(m.topic) ?? []), ...everyEvent], key = `${m.tenantId}:${m.id}`;
+  let e: any = null;
+  // One failing handler must not stop the others. The message is retried, and each handler is safe to repeat.
+  for (const h of list) try { await h(systemCtx(m.tenantId, `msg-${key}`), m.payload, { key, attempt, topic: m.topic } as JobMeta); } catch (x) { e ??= x; }
+  if (e) {
     if (final) await withPlatform(platform(), (db) => repo.recordFailure(db, m.topic, key, m.tenantId, attempt, String(e?.message ?? e)));
     throw e;
   }

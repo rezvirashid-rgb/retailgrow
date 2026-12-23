@@ -1,0 +1,17 @@
+import { z } from 'zod';
+import { day, defineRoutes, id } from '../../shared/http';
+import * as repo from './reports.repo';
+import * as svc from './reports.service';
+export const { router, route } = defineRoutes('');
+const range = z.object({ from: day, to: day, storeId: id.optional() });
+route({ method: 'get', path: '/dashboard', tag: 'Dashboard', summary: 'Business snapshot, compared with the period before', perm: 'dashboard.view', query: range, handler: ({ db, query }) => svc.dashboard(db, query) });
+const report = { method: 'get', tag: 'Reports', perm: 'reports.view', list: true } as const;
+route({ ...report, path: '/reports/sales-summary', summary: 'Sales by period, store, category, cashier and more', query: range.extend({ groupBy: z.enum(['total', 'day', 'month', 'weekday', 'hour', 'store', 'cashier', 'channel', 'product', 'category', 'brand']).default('day'), top: z.coerce.number().int().min(1).max(1000).default(100) }), handler: ({ db, query }) => svc.sales(db, query.groupBy, { ...query, limit: query.top }) });
+route({ ...report, path: '/reports/payments', summary: 'Payments by method', query: range, handler: ({ db, query }) => { svc.checkRange(query); return repo.tenders(db, query, db.inStores('s.StoreId', 'reports.view')); } });
+route({ ...report, path: '/reports/customers', list: false, summary: 'New and returning customers, repeat rate, cohorts and segments', query: range, handler: ({ db, query }) => svc.customers(db, query) });
+const stock = z.object({ storeId: id.optional(), warehouseId: id.optional() });
+route({ ...report, path: '/reports/stock-ageing', summary: 'How long stock has been sitting', query: stock, handler: async ({ db, query }) => svc.withMargin(db, await repo.stockAgeing(db, query, db.inStores('w.StoreId', 'reports.view'))) });
+route({ ...report, path: '/reports/stock-health', summary: 'Dead stock, stock-outs and days of cover', query: stock.extend({ view: z.enum(['dead', 'out', 'all']).default('all'), days: z.coerce.number().int().min(7).max(365).default(30) }), handler: async ({ db, query }) => svc.withMargin(db, await repo.stockHealth(db, query, db.inStores('w.StoreId', 'reports.view'))) });
+route({ ...report, path: '/reports/suppliers', summary: 'Supplier lead time, punctuality and fill rate', query: range, handler: ({ db, query }) => { svc.checkRange(query); return repo.supplierPerformance(db, query, db.inStores('x.StoreId', 'reports.view')); } });
+route({ method: 'get', path: '/reports/check', tag: 'Reports', summary: 'Compare the reporting figures with the documents behind them', perm: 'audit.read', handler: async ({ db }) => { const drift = await repo.drift(db); return { ok: !drift.length, drift }; } });
+route({ method: 'post', path: '/reports/rebuild', tag: 'Reports', summary: 'Recalculate all reporting figures in the background', perm: 'settings.write', handler: async ({ db }) => { await repo.markAllDirty(db); return { queued: true }; } });
