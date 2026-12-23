@@ -46,13 +46,15 @@ export async function createEntity(db: Uow, i: EntityInput): Promise<number> {
 async function seedCategories(db: Uow) {
   if (!(await categories(db)).length) await db.insertMany('ExpenseCategories', ['Rent', 'Utilities', 'Salaries', 'Transport', 'Repairs', 'Marketing', 'Office supplies', 'Bank charges', 'Other'].map((Name) => ({ Name })));
 }
-/** Copies tax rules the tenant does not have yet. Rates the tenant already maintains are left alone. */
+/** Copies tax rules the business does not have yet. A rate it already has for that day or later is left alone, because it may have been corrected here. */
 async function seedTaxes(db: Uow, pack: CountryPack) {
-  const have = new Set((await countries.taxCodes(db, pack.code)).map((t) => t.code));
-  const hadRates = (await countries.taxRates(db, pack.code)).length > 0;
+  const have = new Set((await countries.taxCodes(db, pack.code)).map((t) => t.code)), had = await countries.taxRates(db, pack.code), num = (v: unknown) => (v == null ? '' : String(Number(v)));
+  const same = (r: any) => [r.taxCode, r.component, r.scope, r.jurisdiction ?? '', num(r.priceAbove), num(r.priceUpTo)].join('|'), day = (v: unknown) => (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);
+  const newest = new Map<string, string>(); for (const r of had) if (day(r.effectiveFrom) > (newest.get(same(r)) ?? '')) newest.set(same(r), day(r.effectiveFrom));
   await db.insertMany('TaxCodes', pack.taxCodes.filter((t) => !have.has(t.code)).map((t) => ({ CountryCode: pack.code, Code: t.code, Name: t.name, Taxable: t.taxable, IsDefault: t.isDefault && !have.size })));
-  if (hadRates) return;
-  await db.insertMany('TaxRates', pack.taxRules.map((r) => ({ CountryCode: pack.code, TaxCode: r.taxCode, Component: r.component, Label: r.label, Rate: r.rate, Scope: r.scope, Jurisdiction: r.jurisdiction, Sequence: r.sequence, Compound: r.compound, PriceAbove: r.priceAbove, PriceUpTo: r.priceUpTo, EffectiveFrom: r.effectiveFrom, EffectiveTo: r.effectiveTo })));
+  const add = pack.taxRules.filter((r) => r.effectiveFrom > (newest.get(same(r)) ?? '')).sort((x, y) => x.effectiveFrom.localeCompare(y.effectiveFrom));
+  if (had.length) for (const r of add) if (newest.has(same(r))) await countries.closeRates(db, { country: pack.code, taxCode: r.taxCode, component: r.component, jurisdiction: r.jurisdiction, scope: r.scope, priceAbove: r.priceAbove, priceUpTo: r.priceUpTo, from: r.effectiveFrom });
+  await db.insertMany('TaxRates', add.map((r) => ({ CountryCode: pack.code, TaxCode: r.taxCode, Component: r.component, Label: r.label, Rate: r.rate, Scope: r.scope, Jurisdiction: r.jurisdiction, Sequence: r.sequence, Compound: r.compound, PriceAbove: r.priceAbove, PriceUpTo: r.priceUpTo, EffectiveFrom: r.effectiveFrom, EffectiveTo: r.effectiveTo })));
 }
 export async function updateEntity(db: Uow, id: number, i: Partial<EntityInput> & { rowVer?: string | null; adoptLatestPack?: boolean }) {
   const e = await countries.entity(db, id);

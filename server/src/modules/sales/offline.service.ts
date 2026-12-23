@@ -64,13 +64,19 @@ const done = (s: Row): SyncResult => ({ status: 'ALREADY_RECORDED', saleId: s.id
 async function record(db: Uow, storeId: number, i: OfflineSale): Promise<SyncResult> {
   // The lock makes two sends of one sale, or two sales of one till, wait for each other.
   const t = await repo.lockTerminal(db, i.terminalId); if (!t || t.storeId !== storeId) throw notFound('Till');
-  const seen = await repo.saleByRef(db, i.clientRef); if (seen) return done(seen);
+  const seen = await repo.saleByRef(db, i.clientRef); if (seen?.number === i.number) return done(seen);
   const now = Date.now(), soldAt = new Date(Math.min(Date.parse(i.soldAt), now)), early = Date.parse(i.soldAt) - now > 10 * 60e3;
   const { pack, entity, today } = await storeContext(db, storeId, soldAt);
   if (!pack.offlineSales) throw rule('OFFLINE_OFF', `Selling without a connection is off for ${pack.name}`);
   if (i.generation < 1 || i.generation > t.offlineGen) throw rule('UNKNOWN_SERIES', 'This invoice series was never given to a device');
   const series = offlineSeries(t.storeCode, t.code, i.generation), fy = fiscalYearOf(today, { ...pack.fiscalYear, ...(entity.settings?.fiscalYear ?? {}) });
   if (formatDocumentNumber(entity.settings?.numberFormat ?? pack.invoice.numberFormat, { series, fy: fy.short, seq: i.seq }) !== i.number) throw rule('NUMBER_MISMATCH', `Invoice number ${i.number} does not fit this till and date`);
+
+  if (seen) {
+    // The till lost its connection while paying, then finished offline, but the first try had gone through. One sale, two numbers.
+    if (await claimOffline(db, entity.id, series, fy.short, i.seq) <= i.seq) { await db.insert('SyncExceptions', { StoreId: storeId, TerminalId: t.id, ClientRef: i.clientRef, SaleId: seen.id, Number: i.number, Type: 'RENUMBERED', DetailJson: JSON.stringify({ printed: i.number, recorded: seen.number }) }); await db.emit('sale.exception', { ref: i.clientRef, number: i.number, storeId, types: ['RENUMBERED'] }); }
+    return { ...done(seen), exceptions: ['RENUMBERED'] };
+  }
 
   const { offers, doubtful } = await offersGiven(db, i.offerIds, { storeId, currency: pack.currency.code, customerId: i.customerId ?? null, at: soldAt });
   const cashier = await db.find('Users', i.cashierId), shift = await repo.shiftAt(db, t.id, soldAt), late = shift?.status === 'CLOSED';

@@ -94,4 +94,14 @@ describe('selling offline', () => {
     await s.api.post(`/coupons/${id}/actions`, { action: 'pause' });
     expect((await s.api.post('/pos/offline/sales', await sale(s, k, 2, p.variantId, body))).exceptions).toEqual(['OFFER']); await healthy(s);
   });
+  it('keeps one sale when the answer to a checkout was lost and the till finished it offline', async () => {
+    const s = await shop(), p = await product(s, { stock: '5' }); await open(s);
+    const k = await prepare(s), x = await sale(s, k, 1, p.variantId);
+    const online = await s.api.post('/sales/checkout', { terminalId: s.terminalId, clientRef: x.clientRef, items: [{ variantId: p.variantId, quantity: 1 }], payments: [{ method: 'CASH', amount: '100' }] }, { 'idempotency-key': key() });
+    const r = await s.api.post('/pos/offline/sales', x); await s.api.post('/pos/offline/sales', x);
+    expect(r.number).toBe(online.number); expect(await onHand(s, p.variantId)).toBe(4); expect(await account(s, 'CASH')).toBe(100);
+    expect(await issues(s)).toEqual(['RENUMBERED']);
+    // The printed number is used up, so the next offline sale leaves no gap.
+    expect((await s.api.post('/pos/offline/sales', await sale(s, k, 2, p.variantId))).status).toBe('RECORDED'); expect(await issues(s)).toEqual(['RENUMBERED']); await healthy(s);
+  });
 });

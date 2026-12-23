@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 
 export interface Discount { type: 'PERCENT' | 'FIXED'; value: string }
 export interface Sellable { variantId: number; productId: number; sku: string; barcode: string | null; title: string; name: string | null; unit: string; price: string | null; available: string; trackStock: boolean; categoryName: string }
+export interface Category { id: number; name: string; parentId: number | null; productCount: number; path: string }
 export interface Line { variantId: number; title: string; name: string | null; sku: string; unit: string; price: string; quantity: string; unitPrice?: string | null; discount?: Discount | null }
-export interface CartCustomer { id: number; name: string; phone: string | null }
+export interface CartCustomer { id: number; name: string; phone: string | null; taxExempt?: boolean }
 export interface Buyer { name?: string; phone?: string; address?: string; taxRegNo?: string }
 export interface Cart { items: Line[]; customer: CartCustomer | null; coupons: string[]; orderDiscount: Discount | null; buyer: Buyer | null; /** Sent with the checkout, so a retry after a lost connection cannot sell twice. */ key: string }
 export const emptyCart = (): Cart => ({ items: [], customer: null, coupons: [], orderDiscount: null, buyer: null, key: crypto.randomUUID() });

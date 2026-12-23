@@ -118,6 +118,16 @@ describe('countries', () => {
     expect((await api.get('/stores'))[0]).toMatchObject({ currencyCode: 'INR', timezone: 'Asia/Kolkata' });
     expect((await api.get('/tax/codes')).map((c: any) => c.code).sort()).toEqual(['APPAREL', 'EXEMPT', 'GST18']);
   });
+  it('brings a new rate to a company that takes over the new rules, and keeps the old one for earlier days', async () => {
+    const root = await platformClient(), pack = { ...india, code: 'ZR', name: 'Testland' }; await root.put('/platform/countries', { pack });
+    const s = await shop('BD'), id = (await s.api.post('/legal-entities', { code: 'ZR1', name: 'Test Co', countryCode: 'ZR' })).id, rates = async () => (await s.api.get('/tax/rates?country=ZR')).filter((r: any) => r.taxCode === 'GST18' && r.component === 'IGST').map((r: any) => [Number(r.rate), String(r.effectiveFrom).slice(0, 10), r.effectiveTo && String(r.effectiveTo).slice(0, 10)]);
+    await root.put('/platform/countries', { pack: { ...pack, taxRules: [...pack.taxRules, { taxCode: 'GST18', component: 'IGST', label: 'IGST', rate: '20', scope: 'INTER', effectiveFrom: '2027-04-01' }] } });
+    const e = (await s.api.get('/legal-entities')).find((x: any) => x.id === id); expect(e.latestVersion).toBe(e.packVersion + 1); expect(await rates()).toHaveLength(1);
+    await s.api.patch(`/legal-entities/${id}`, { adoptLatestPack: true }); expect(await rates()).toEqual([[18, '2000-01-01', '2027-03-31'], [20, '2027-04-01', null]]);
+    await s.api.patch(`/legal-entities/${id}`, { adoptLatestPack: true }); expect(await rates()).toHaveLength(2);
+    expect((await root.raw('PUT', '/platform/countries', { pack: { ...pack, taxId: { ...pack.taxId, example: 'nope' } } })).status).toBe(400);
+    await root.post('/platform/countries/ZR/status', { status: 'INACTIVE' });
+  });
   it('lets one business trade in several countries with separate books', async () => {
     const s = await shop('BD'), us = (await s.api.post('/legal-entities', { code: 'USA', name: 'US Inc', countryCode: 'US' })).id;
     expect((await s.api.raw('POST', '/legal-entities', { code: 'NPL', name: 'NP', countryCode: 'NP', taxRegNo: 'bad' })).code).toBe('INVALID_TAX_ID');

@@ -1,5 +1,5 @@
 /** Demo business trading in three countries: `npm run seed`. Uses the public API for setup, so it also exercises it. */
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { addDays, businessDate } from '@rf/shared';
 import { createApp } from '../app';
@@ -55,7 +55,7 @@ await withPlatform(root, async (db) => upsertAdmin(db, 'admin@demo.test', 'Platf
 const t = await provision(root, { code: 'nokshi', name: 'Nokshi Living', planCode: 'ENTERPRISE', admin: { name: 'Maya Rahman', email: 'owner@demo.test', password: PASSWORD },
   entity: { code: first.code, name: first.entity, countryCode: first.cc, taxRegNo: first.tax, address: first.address }, store: { code: first.store, name: first.name, timezone: first.tz, address: first.address } });
 const token = (await send('POST', '/auth/login', { email: 'owner@demo.test', password: PASSWORD })).accessToken;
-const api = (storeId?: number) => { const h: Record<string, string> = { authorization: `Bearer ${token}`, ...(storeId ? { 'x-store-id': String(storeId) } : {}) }; return { get: (p: string) => send('GET', p, undefined, h), post: (p: string, b: unknown) => send('POST', p, b, h) }; };
+const api = (storeId?: number) => { const h: Record<string, string> = { authorization: `Bearer ${token}`, ...(storeId ? { 'x-store-id': String(storeId) } : {}) }; return { h, get: (p: string) => send('GET', p, undefined, h), post: (p: string, b: unknown) => send('POST', p, b, h) }; };
 
 const sites: (typeof first & { entityId: number; storeId: number; warehouseId: number; terminalId: number; priceListId: number; customers: number[] })[] = [];
 for (const s of SITES) {
@@ -87,6 +87,8 @@ for (const s of sites) {
   await api(s.storeId).post('/stock/adjustments', { warehouseId: s.warehouseId, type: 'OPENING', note: 'Opening stock', lines: items.map((x, i) => ({ variantId: x.id, quantity: String(i % 11 === 5 ? 30 : int(140, 420)), unitCost: (priced(x.bdt, s) * 0.52).toFixed(2) })) });
 }
 
+// Prices were set a moment ago, but the sales below happened over the past weeks.
+await withTenant(systemCtx(t.tenantId), (db) => db.exec(`UPDATE dbo.ProductPrices SET EffectiveFrom = DATEADD(DAY, -400, EffectiveFrom) WHERE TenantId = @tid`));
 const owner = { ...systemCtx(t.tenantId), userId: t.userId, userName: 'Maya Rahman' } as ReturnType<typeof systemCtx>;
 const visits: { s: (typeof sites)[number]; at: Date; recent: boolean }[] = [];
 for (const s of sites) {
@@ -121,6 +123,39 @@ function offset(tz: string, day: string) { const at = new Date(`${day}T12:00:00Z
   const own = await send('POST', '/auth/login', { email: 'cashier@demo.test', password: hire.temporaryPassword }); await send('POST', '/auth/change-password', { current: hire.temporaryPassword, password: PASSWORD }, { authorization: `Bearer ${own.accessToken}` });
   await main.post('/auth/pin', { pin: '2468', password: PASSWORD });
   const { id } = await main.post('/coupons', { code: 'WELCOME10', name: 'Welcome offer', type: 'PERCENT', value: '10', startsAt: new Date().toISOString() }); for (const action of ['submit', 'approve']) await main.post(`/coupons/${id}/actions`, { action }); }
+// The rest of the business: buying, costs, loyalty, marketing and customer care, so no screen is empty.
+{ const main = api(), once = () => ({ 'idempotency-key': randomUUID() }), day = (n: number, s = first) => addDays(businessDate(new Date(), s.tz), n);
+  const cats: { id: number; name: string }[] = await main.get('/expense-categories'), cat = (re: RegExp) => (cats.find((c) => re.test(c.name)) ?? cats[0]).id;
+  const SUPPLIERS: Record<string, [string, string, number, number][]> = { BD: [['Tangail Weavers Co-op', '01711000901', 30, 7], ['Dhamrai Metal Craft', '01811000902', 15, 12], ['Savar Pottery House', '01911000903', 7, 5]], NP: [['Bhaktapur Clay Works', '9801000904', 15, 6]], US: [['Hudson Home Imports', '2125550905', 30, 10]] };
+  for (const s of sites) {
+    const local = api(s.storeId), cost = (x: { bdt: number }) => (priced(x.bdt, s) * 0.5).toFixed(2); let m = 0;
+    for (const [name, phone, paymentTermsDays, leadTimeDays] of SUPPLIERS[s.cc]) {
+      const supplierId = (await local.post('/suppliers', { name, phone, paymentTermsDays, leadTimeDays, countryCode: s.cc })).id;
+      // One order fully received, billed and paid; one still partly on its way; one waiting for approval.
+      for (const stage of ['BILLED', 'PARTIAL', 'DRAFT']) {
+        const lines = Array.from({ length: 3 }, () => items[(m += 5) % items.length]).map((x) => ({ variantId: x.id, quantity: String(int(12, 40)), unitCost: cost(x), taxRate: s.cc === 'BD' ? '15' : s.cc === 'NP' ? '13' : '0' }));
+        const { id } = await local.post('/purchase-orders', { warehouseId: s.warehouseId, supplierId, expectedAt: day(leadTimeDays, s), lines }); if (stage === 'DRAFT') continue;
+        await local.post(`/purchase-orders/${id}/actions`, { action: 'submit' }); if ((await local.get(`/purchase-orders/${id}`)).status === 'PENDING') await local.post(`/purchase-orders/${id}/actions`, { action: 'approve' }); await local.post(`/purchase-orders/${id}/actions`, { action: 'send' });
+        const po = await local.get(`/purchase-orders/${id}`); await send('POST', '/grns', { purchaseOrderId: id, supplierDocRef: `CH-${id}`, lines: po.lines.map((l: any, i: number) => ({ poLineId: l.id, accepted: stage === 'PARTIAL' && i ? 0 : Number(l.quantity) - (i === 0 ? 1 : 0), damaged: i === 0 ? 1 : 0 })).filter((l: any) => l.accepted || l.damaged) }, { ...local.h, ...once() });
+        if (stage !== 'BILLED') continue; const got = (await local.get(`/purchase-orders/${id}`)).received;
+        const bill = await send('POST', '/supplier-invoices', { purchaseOrderId: id, supplierInvoiceNo: `INV-${1000 + id}`, invoiceDate: day(0, s), lines: got.map((g: any) => ({ grnLineId: g.id, quantity: String(Number(g.toInvoice)), unitCost: g.orderedCost, tax: ((Number(g.toInvoice) * Number(g.orderedCost) * Number(g.taxRate ?? 0)) / 100).toFixed(2) })) }, { ...local.h, ...once() });
+        if (bill.status === 'POSTED') await send('POST', '/party-payments', { type: 'PAYMENT', partyType: 'SUPPLIER', partyId: supplierId, entityId: s.entityId, storeId: s.storeId, method: 'BANK', amount: String(int(20, 60) * (s.cc === 'US' ? 5 : 100)), reference: `TT-${id}`, note: 'Part payment' }, { ...local.h, ...once() }).catch((e) => console.log(`Skipped a payment: ${e.message}`));
+      }
+    }
+    for (const [description, bdt, re] of [['Shop rent', 85000, /rent/i], ['Electricity', 9200, /electric|utilit/i], ['Packaging bags', 3400, /pack|suppl|office/i], ['Courier', 1800, /transport|deliver|courier/i]] as const) {
+      const { id, status } = await send('POST', '/expenses', { storeId: s.storeId, categoryId: cat(re), date: day(-int(0, 6), s), description, payee: description, amount: String(priced(bdt, s)) }, { ...local.h, ...once() }); if (description === 'Courier') continue;
+      if (status === 'PENDING') await local.post(`/expenses/${id}/actions`, { action: 'approve' }); await local.post(`/expenses/${id}/actions`, { action: 'pay', method: 'BANK', reference: `EXP-${id}` });
+    }
+    await send('PUT', '/loyalty/programs', { legalEntityId: s.entityId, name: 'Nokshi Circle', spendPerPoint: s.cc === 'US' ? '1' : '100', pointValue: s.cc === 'US' ? '0.05' : '1', minRedeem: 50, maxRedeemPct: 50, expiryMonths: 12, tierMonths: 12, autoEnrol: true, tiers: [{ name: 'Member', minSpend: '0' }, { name: 'Silver', minSpend: s.cc === 'US' ? '500' : '20000', multiplier: 1.25 }, { name: 'Gold', minSpend: s.cc === 'US' ? '2000' : '80000', multiplier: 1.5 }] }, main.h);
+    for (const [i, c] of s.customers.slice(0, 3).entries()) await local.post('/follow-ups', { title: ['Call about the new cushion covers', 'Ask how the dinner set is working out', 'Send the spring catalogue'][i], customerId: c, dueAt: day(i - 1, s), priority: ['HIGH', 'MEDIUM', 'LOW'][i] });
+    await local.post('/complaints', { customerId: s.customers[1], category: 'QUALITY', severity: 'HIGH', subject: 'Lamp arrived with a crack', description: 'The base was cracked when the box was opened at home. Would like a replacement.' });
+  }
+  const vip = (await main.post('/customer-groups', { name: 'Recent regulars', description: 'Three or more orders, bought in the last 30 days', type: 'DYNAMIC', rules: { match: 'ALL', rules: [{ field: 'orders', op: 'gte', value: 3 }, { field: 'daysSincePurchase', op: 'lte', value: 30 }] } })).id;
+  await main.post('/customer-groups', { name: 'Interior designers', description: 'Trade customers', type: 'STATIC' });
+  const tpl = (await main.post('/templates', { name: 'New arrivals', channel: 'SMS', purpose: 'MARKETING', body: 'Hi {{first_name}}, new cushion covers are in at {{store}}. Show this message for a gift wrap on us.' })).id;
+  await main.post('/campaigns', { name: 'Spring arrivals', templateId: tpl, groupId: vip, timezone: first.tz, currency: 'BDT' });
+  for (const [name, designation, i] of [['Shuvo Karim', 'Floor manager', 0], ['Anil Tamang', 'Store manager', 1], ['Grace Kim', 'Store manager', 2]] as const) await main.post('/employees', { name, designation, storeId: sites[i].storeId, joinDate: day(-200) });
+}
 await drain(t.tenantId); for (const job of ['analytics.rebuild', 'analytics.customers', 'stock.low']) await runSchedule(job, t.tenantId);
 console.log(`Done: ${sales} sales and ${returns} returns (${short} visits found an item out of stock).\nOwner: owner@demo.test (approval PIN 2468)\nCashier: cashier@demo.test\nCoupon: WELCOME10\nPlatform admin: admin@demo.test\nPassword: ${process.env.SEED_PASSWORD ? '(SEED_PASSWORD)' : PASSWORD}`);
 await new Promise((r) => server.close(r)); await closePools(); await closeRedis(); process.exit(0);

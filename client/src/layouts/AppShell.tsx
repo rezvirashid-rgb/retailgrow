@@ -1,3 +1,4 @@
+import { OfflineSync } from '@/features/pos/use-offline';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Check, CheckCheck, ChevronDown, ChevronsUpDown, Clock, LogOut, Menu as MenuIcon, Monitor, Moon, Search, Store as StoreIcon, Sun, UserRound, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -25,7 +26,7 @@ export function Gate({ children }: { children: ReactNode }) {
   if (auth.status === 'failed') return <main className="grid min-h-dvh place-items-center"><Failed error={auth.error} onRetry={auth.retry} /></main>;
   if (auth.status === 'out') return <Navigate to={`/sign-in${at.pathname === '/' ? '' : `?to=${encodeURIComponent(at.pathname + at.search)}`}`} replace />;
   if (auth.me.user.mustChangePassword) return <FirstPassword />;
-  return children;
+  return <>{children}<OfflineSync /></>;
 }
 function Frame() {
   const [nav, setNav] = useState(false), [finding, setFinding] = useState(false), at = useLocation(), menu = useMenu(), { me } = useSession();

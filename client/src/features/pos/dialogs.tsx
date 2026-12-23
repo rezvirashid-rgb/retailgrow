@@ -9,7 +9,7 @@ import { ago, count, money } from '@/utils/format';
 import { ApprovalFields, noApprover } from './Approval';
 import { cartRequest, emptyCart, type Buyer, type Cart, type CartCustomer, type Line } from './cart';
 
-interface Found extends CartCustomer { code: string; email: string | null; taxExempt: boolean; status: string }
+interface Found extends CartCustomer { code: string; email: string | null; taxExempt: boolean; exemptUntil: string | null; status: string }
 const phoneLike = (s: string) => /^[+\d][\d\s-]{4,}$/.test(s);
 /** Find a customer by phone, name or code, or add one without leaving the sale. */
 export function CustomerDialog({ onPick, onClose }: { onPick: (c: CartCustomer) => void; onClose: () => void }) {
@@ -31,7 +31,7 @@ export function CustomerDialog({ onPick, onClose }: { onPick: (c: CartCustomer) 
       <form onSubmit={(e) => { e.preventDefault(); if (found.data?.length === 1) onPick(found.data[0]); }}><SearchBox label="Phone, name or code" autoFocus value={q} onChange={(e) => setQ(e.target.value)} /></form>
       <div className="mt-3 min-h-48">
         {found.error ? <Failed className="py-6" error={found.error} onRetry={() => void found.refetch()} /> : term.length < 2 ? <p className="py-6 text-center text-soft">Type at least two characters.</p> : !found.data ? <Skeleton className="h-24" /> : !found.data.length ? <Empty className="py-6" title="No customer found" /> : (
-          <ul className="-mx-2">{found.data.map((c) => <li key={c.id}><button type="button" onClick={() => onPick({ id: c.id, name: c.name, phone: c.phone })} className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-2.5 text-left hover:bg-hover"><span className="min-w-0"><span className="block truncate font-semibold">{c.name}</span><span className="num block text-xs text-soft">{c.phone ?? c.email ?? c.code}</span></span>{c.taxExempt && <span className="text-xs text-faint">Tax exempt</span>}</button></li>)}</ul>)}
+          <ul className="-mx-2">{found.data.map((c) => <li key={c.id}><button type="button" onClick={() => onPick({ id: c.id, name: c.name, phone: c.phone, taxExempt: c.taxExempt && (!c.exemptUntil || c.exemptUntil.slice(0, 10) >= new Date().toISOString().slice(0, 10)) })} className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-2.5 text-left hover:bg-hover"><span className="min-w-0"><span className="block truncate font-semibold">{c.name}</span><span className="num block text-xs text-soft">{c.phone ?? c.email ?? c.code}</span></span>{c.taxExempt && <span className="text-xs text-faint">Tax exempt</span>}</button></li>)}</ul>)}
       </div>
       {can('customers.write') && <Button icon={UserPlus} className="mt-2 w-full" onClick={() => setAdding(true)}>Add a new customer</Button>}
     </Dialog>

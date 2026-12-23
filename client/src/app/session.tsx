@@ -1,7 +1,8 @@
 import type { CurrencyFormat, Permission } from '@rf/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, renew, setStoreHeader, whenSignedOut } from '@/services/api';
+import { api, ApiError, forget, recall, remember, renew, setStoreHeader, whenSignedOut } from '@/services/api';
+import { onConnection } from '@/services/connection';
 
 export interface Tender { code: string; label: string; kind: 'CASH' | 'CARD' | 'WALLET' | 'BANK' | 'POINTS' | 'CREDIT'; provider: string | null }
 export interface Store {
@@ -21,9 +22,13 @@ export function useSession(): Session { const s = use(Context); if (s.status !==
 const KEY = 'rf.store';
 export function SessionProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient(), [signedIn, setSignedIn] = useState(false), [picked, setPicked] = useState<number | null>(() => Number(localStorage.getItem(KEY)) || null);
-  const boot = useQuery({ queryKey: ['boot'], queryFn: async () => { const ok = await renew(); setSignedIn(ok); return ok; }, staleTime: Infinity, gcTime: Infinity, retry: false, refetchOnWindowFocus: false });
-  const me = useQuery({ queryKey: ['me'], queryFn: () => api.get<Me>('/auth/me'), enabled: signedIn, staleTime: 5 * 60_000 });
-  useEffect(() => { whenSignedOut(() => { setSignedIn(false); client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'boot' }); }); }, [client]);
+  const boot = useQuery({ queryKey: ['boot'], queryFn: async () => {
+    // Without a connection, carry on as the person who was signed in here. The server checks them again as soon as it is back.
+    const ok = await renew().catch((e) => { if (e instanceof ApiError && e.status === 0 && recall('me')) return true; throw e; });
+    if (!ok) forget(); setSignedIn(ok); return ok; }, staleTime: Infinity, gcTime: Infinity, retry: false, refetchOnWindowFocus: false });
+  const me = useQuery({ queryKey: ['me'], queryFn: () => remember('me', () => api.get<Me>('/auth/me')), enabled: signedIn, staleTime: 5 * 60_000 });
+  useEffect(() => { whenSignedOut(() => { forget(); setSignedIn(false); client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'boot' }); }); }, [client]);
+  useEffect(() => onConnection((up) => { if (up) void client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'boot' }); }), [client]);
   const setStoreId = useCallback((id: number | null) => { setPicked(id); if (id) localStorage.setItem(KEY, String(id)); else localStorage.removeItem(KEY); }, []);
   const reload = useCallback(async () => { setSignedIn(true); await client.invalidateQueries({ queryKey: ['me'] }); }, [client]);
 
