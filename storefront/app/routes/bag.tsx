@@ -44,7 +44,7 @@ export default function BagPage() {
         <form onSubmit={apply} className="flex gap-2"><input className="field" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Discount code" aria-label="Discount code" maxLength={40} /><button className="btn-line">Apply</button></form>
         {bag.coupons.map((c) => { const no = quote.refused.find((r) => r.code.toUpperCase() === c); return <p key={c} className={no ? 'alarm' : 'note'}>{c}: {no ? no.reason : 'applied'} <button className="ml-2 underline" onClick={() => bag.setCoupons(bag.coupons.filter((x) => x !== c))}>Remove</button></p>; })}
         <Totals quote={quote} />
-        {info.delivery?.freeAbove != null && quote.subtotal - quote.discount < info.delivery.freeAbove && <p className="note">Add {money(info.delivery.freeAbove - quote.subtotal + quote.discount)} more for free delivery.</p>}
+        {info.delivery?.freeAbove != null && quote.subtotal - quote.discount < info.delivery.freeAbove && <p className="note">Add {money(info.delivery.freeAbove - quote.subtotal + quote.discount)} more and delivery is free wherever we deliver.</p>}
         {short.length ? <p className="alarm" role="alert">Some items are not available in that quantity. Change them to continue.</p> : null}
         {!info.open ? <p className="note">Ordering is off while the shop is in preview.</p> : <Link to="/checkout" aria-disabled={!!short.length || busy} onClick={(e) => { if (short.length) e.preventDefault(); }} className={`btn-brand w-full ${short.length ? 'pointer-events-none opacity-50' : ''}`}>Check out</Link>}
       </div>

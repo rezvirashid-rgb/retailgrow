@@ -18,7 +18,7 @@ Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md); the 
 |---|---|
 | 0 Safety work | Done |
 | 1 Shop API | Done: public `/shop` routes, back-office `/online` routes (no screens until step 4). Gate tests in `server/tests/shop.test.ts` |
-| 2 Storefront without 3D | |
+| 2 Storefront without 3D | Done: `storefront/`, browser test `e2e/storefront.cjs` buys in all three countries on a phone-sized screen |
 | 3 3D rooms | |
 | 4 Back-office screens, demo shop | |
 | 5 Joined test, guide | |
@@ -26,7 +26,7 @@ Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md); the 
 A page appears in the menu (`client/src/app/nav.ts`) only once it exists.
 
 ## Not verified yet
-- Browser tests for Nepal and the US, coverage matrix, runbook.
+- Coverage matrix, runbook. Back-office browser tests for Nepal and the US. The online shop was not tried on a real phone.
 - On shutdown the server reports not ready and keeps serving for `DRAIN_SECONDS`. Behind a load balancer nothing is lost; without one, a connection opened at the instant the port closes is refused.
 - Live payment and messaging providers were only tested against stand-ins. bKash, Nagad, SSLCommerz and Fonepay are recorded by hand.
 
@@ -42,6 +42,8 @@ A page appears in the menu (`client/src/app/nav.ts`) only once it exists.
 ## Run it locally
 SQL Server 2022 on 1433 and Redis on 6379, then copy `server/.env.example` to `server/.env` and fill it in.
 `npm run migrate`, `npm run seed` (demo business in Bangladesh, Nepal and the US; prints the logins), `npm run dev`.
+
+Online shop: `npm run build -w storefront`, then `COOKIE_SECURE=false npm start -w storefront`, and open http://nokshi.localhost:3000 (also `nokshi-np`, `nokshi-us`). Texts and emails need the worker (`npm run worker -w server`).
 
 ## Backups
 `npx tsx src/cli.ts backup` writes a checksummed backup on the database server. `npx tsx src/cli.ts drill [file]` restores it beside the live database, checks it for damage, checks that the books balance and stock matches its movements, then removes the copy. In the image: `node dist/cli.js backup`. Back up the `storage` folder too, and keep a copy of `ENCRYPTION_KEY` somewhere else: without it, saved provider keys cannot be read.

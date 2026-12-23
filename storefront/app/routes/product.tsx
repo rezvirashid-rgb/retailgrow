@@ -2,7 +2,7 @@ import { Heart, RotateCcw, Store as StoreIcon, Truck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLoaderData, useSearchParams, type LoaderFunctionArgs, type MetaArgs } from 'react-router';
 import { Grid, Photo, Stars } from '../components/ui';
-import { api, ApiError } from '../lib/api';
+import { api, ApiError, signedIn } from '../lib/api';
 import { load } from '../lib/api.server';
 import { day, img, stockText } from '../lib/format';
 import { useBag, useInfo, useMoney } from '../lib/shop';
@@ -68,7 +68,7 @@ function Keep({ id }: { id: number }) {
 }
 function Reviews({ p }: { p: Product }) {
   const [may, setMay] = useState(false), [sent, setSent] = useState(false), [error, setError] = useState('');
-  useEffect(() => { api<{ may: boolean }>(`/me/reviews/${p.id}`).then((r) => setMay(r.may)).catch(() => {}); }, [p.id]);
+  useEffect(() => { if (signedIn()) api<{ may: boolean }>(`/me/reviews/${p.id}`).then((r) => setMay(r.may)).catch(() => {}); }, [p.id]);
   const send = async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const f = new FormData(e.currentTarget); try { await api(`/me/reviews/${p.id}`, 'POST', { rating: Number(f.get('rating')), body: f.get('body') || null }); setSent(true); setMay(false); } catch (x) { setError((x as Error).message); } };
   if (!p.reviews.length && !may && !sent) return null;
   return <section id="reviews" className="mt-16 max-w-2xl"><h2 className="mb-4 text-2xl font-bold">Reviews</h2>

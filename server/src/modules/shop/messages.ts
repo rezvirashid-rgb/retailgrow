@@ -24,7 +24,7 @@ async function deliver(ctx: Ctx, m: Letter) {
 const address = async (db: Uow, shop: Row) => shopUrl(shop.slug, (await repo.domains(db, shop.id)).find((d) => d.verifiedAt)?.host);
 on('shop.code', async (ctx, p, { key }) => {
   const shop = await withTenant(ctx, (db) => db.get('OnlineShops', p.shopId)), code = decrypt(p.sealed, `code:${ctx.tenantId}`);
-  await deliver(ctx, { channel: p.channel, to: p.to, subject: `${code} is your ${shop.name} code`, body: `${code} is your code for ${shop.name}. It works for 10 minutes. Never share it with anyone.`, key });
+  await deliver(ctx, { channel: p.channel, to: p.to, subject: `Your ${shop.name} sign-in code`, body: `${code} is your code for ${shop.name}. It works for 10 minutes. Never share it with anyone.`, key });
 });
 const WORDS: Record<string, (o: Row) => { subject: string; text: string } | null> = {
   NEW: (o) => ({ subject: `We have your order ${o.number}`, text: o.paymentClaim ? 'Thank you. We are checking your payment and will confirm it soon.' : o.payOnDelivery ? 'Thank you. Please have the payment ready when it arrives.' : 'Thank you for your order.' }),

@@ -32,8 +32,8 @@ async function forward(req, res, path) {
     const up = await fetch(`${API}/shop${path}`, { method: req.method, headers, body: write ? Readable.toWeb(req) : undefined, duplex: 'half', signal: AbortSignal.timeout(30_000) });
     res.status(up.status); for (const h of ['content-type', 'cache-control', 'retry-after']) { const v = up.headers.get(h); if (v) res.setHeader(h, v); }
     // The session token stays in a cookie that page scripts cannot read.
-    if (path === '/session' && req.method === 'POST' && up.ok) { const body = await up.json(); keep(res, body.data.token, body.data.days); delete body.data.token; return void res.json(body); }
-    if (path === '/session' && req.method === 'DELETE') keep(res, '', 0);
+    if (path === '/session' && req.method === 'POST' && up.ok) { const body = await up.json(); keep(res, body.data.token, body.data.days); delete body.data.token; res.append('Set-Cookie', `signed=1; Path=/; SameSite=Lax; Max-Age=${body.data.days * 86400}${SECURE ? '; Secure' : ''}`); return void res.json(body); }
+    if (path === '/session' && req.method === 'DELETE') { keep(res, '', 0); res.append('Set-Cookie', 'signed=; Path=/; Max-Age=0'); }
     if (!up.body) return void res.end();
     Readable.fromWeb(up.body).pipe(res);
   } catch { res.status(502).json({ error: { code: 'OFFLINE', message: 'The shop cannot be reached right now. Please try again.' } }); }

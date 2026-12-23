@@ -25,7 +25,8 @@ const schema = z.object({
   ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'ENCRYPTION_KEY must be 32 bytes, base64 encoded'),
   STORAGE_DIR: z.string().default('./storage'),
   SMTP_URL: z.string().optional().transform((v) => v || undefined),
-  TRUST_PROXY: z.coerce.number().default(0),
+  /** How many proxies stand in front, or which addresses they have ("loopback, uniquelocal" for ones on a private network). */
+  TRUST_PROXY: z.string().default('0').transform((v) => (/^\d+$/.test(v) ? Number(v) : v)),
   /** How long to keep serving after a stop signal, so a load balancer notices first. */
   DRAIN_SECONDS: z.coerce.number().min(0).max(20).default(5),
   METRICS_TOKEN: z.string().optional().transform((v) => v || undefined),

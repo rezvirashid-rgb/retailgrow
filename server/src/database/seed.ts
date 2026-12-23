@@ -10,6 +10,7 @@ import '../jobs';
 import { drain, runSchedule } from '../jobs/registry';
 import { platformCtx } from '../middleware/auth';
 import { provision } from '../modules/platform/platform.service';
+import { seedOnlineShops } from './demo-shop';
 import { upsertAdmin } from '../modules/platform/platform.repo';
 import { price } from '../modules/sales/pricing.service';
 import { createReturn } from '../modules/sales/returns.service';
@@ -158,6 +159,7 @@ function offset(tz: string, day: string) { const at = new Date(`${day}T12:00:00Z
 }
 // The tills are closed with the right cash, so the next day starts by opening one.
 for (const s of sites) for (const { id } of await api(s.storeId).get(`/shifts?status=OPEN&storeId=${s.storeId}`)) await api(s.storeId).post(`/shifts/${id}/close`, { countedCash: (await api(s.storeId).get(`/shifts/${id}`)).expectedCash });
+await seedOnlineShops(base, token, sites, (s) => console.log(s));
 await drain(t.tenantId); for (const job of ['analytics.rebuild', 'analytics.customers', 'stock.low']) await runSchedule(job, t.tenantId);
 console.log(`Done: ${sales} sales and ${returns} returns (${short} visits found an item out of stock).\nOwner: owner@demo.test (approval PIN 2468)\nCashier: cashier@demo.test\nCoupon: WELCOME10\nPlatform admin: admin@demo.test\nPassword: ${process.env.SEED_PASSWORD ? '(SEED_PASSWORD)' : PASSWORD}`);
 await new Promise((r) => server.close(r)); await closePools(); await closeRedis(); process.exit(0);

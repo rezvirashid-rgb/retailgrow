@@ -27,7 +27,8 @@ services:
     image: retailflow:${IMAGE_TAG:-local}
     profiles: [app]
     env_file: server/.env
-    environment: { <<: *hosts, NODE_ENV: production }
+    # The storefront reaches the API over the private network and says who the shopper is, so their limits stay separate.
+    environment: { <<: *hosts, NODE_ENV: production, TRUST_PROXY: "${TRUST_PROXY:-loopback, uniquelocal}", SHOP_URL: "${SHOP_URL:-http://*.localhost:3000}" }
     ports: ["127.0.0.1:${API_HOST_PORT:-4000}:4000"]
     volumes: ["files:/app/server/storage"]
     depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_started } }
@@ -39,8 +40,19 @@ services:
     command: ["node", "dist/worker.js"]
     healthcheck: { disable: true } # The image checks the API port, which the worker does not open.
     env_file: server/.env
-    environment: { <<: *hosts, NODE_ENV: production }
+    environment: { <<: *hosts, NODE_ENV: production, SHOP_URL: "${SHOP_URL:-http://*.localhost:3000}" }
     volumes: ["files:/app/server/storage"]
     depends_on: { migrate: { condition: service_completed_successfully }, redis: { condition: service_started } }
     stop_grace_period: 30s
+  storefront:
+    build: .
+    image: retailflow:${IMAGE_TAG:-local}
+    profiles: [app]
+    working_dir: /app/storefront
+    command: ["node", "server.js"]
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"] }
+    # Behind your HTTPS proxy, set TRUST_PROXY_HOPS=1. The proxy must pass the Host header through: it says which shop is wanted.
+    environment: { SHOP_API: "http://api:4000/api/v1", PORT: 3000, TRUST_PROXY: "${TRUST_PROXY_HOPS:-0}", COOKIE_SECURE: "${COOKIE_SECURE:-true}" }
+    ports: ["127.0.0.1:${SHOP_HOST_PORT:-3000}:3000"]
+    depends_on: [api]
 volumes: { mssql: {}, redis: {}, files: {} }

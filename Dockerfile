@@ -4,6 +4,7 @@ COPY package.json package-lock.json ./
 COPY shared/package.json shared/
 COPY server/package.json server/
 COPY client/package.json client/
+COPY storefront/package.json storefront/
 COPY e2e/package.json e2e/
 RUN npm ci
 COPY . .
@@ -17,6 +18,9 @@ COPY --from=build /app/shared/package.json /app/shared/
 COPY --from=build /app/server/package.json ./
 COPY --from=build /app/server/dist ./dist
 COPY --from=build /app/client/dist /app/client/dist
+# The online shop's web server runs from the same image: working directory /app/storefront, command `node server.js`.
+COPY --from=build /app/storefront/package.json /app/storefront/server.js /app/storefront/
+COPY --from=build /app/storefront/build /app/storefront/build
 RUN mkdir -p storage && chown node:node storage
 USER node
 EXPOSE 4000

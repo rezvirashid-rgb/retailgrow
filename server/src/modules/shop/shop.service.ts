@@ -69,9 +69,10 @@ const fixed = (p: Published | CountryPack, v: { toFixed: (n: number) => string }
 interface Priced2 { priced: Priced | null; storeId: number; zone: Row | null; needsZone: boolean; charge: { variantId: number; unitPrice: string } | null; goods: ReturnType<typeof D> }
 /** Goods are priced at the store that will hand them over; the delivery charge is a line of its own, so it is taxed and invoiced like everything else. */
 async function reckon(db: Uow, ref: ShopRef, p: Published, i: BagInput, items: BagInput['items'], customerId: number | null, offers?: Priced['offers']): Promise<Priced2> {
+  // A bag that has not yet been told where it is going has no delivery charge.
   const pickup = i.fulfilment === 'PICKUP', storeId = pickup ? i.storeId ?? 0 : ref.storeId; if (pickup && !p.places.some((s) => s.id === storeId)) throw rule('CHOOSE_STORE', 'Choose the store to collect from');
   if (pickup ? !p.settings.pickup : i.fulfilment && !p.settings.delivery) throw rule('NOT_OFFERED', pickup ? 'This shop does not offer pickup' : 'This shop does not deliver');
-  const zone = !pickup && p.settings.delivery ? zoneFor(p.zones, i.address) : null, needsZone = !pickup && !zone, lines = items.map((x) => ({ variantId: x.variantId, quantity: String(x.quantity) })), jurisdictions = !pickup && zone?.jurisdictions?.length ? zone.jurisdictions as string[] : null;
+  const deliver = i.fulfilment === 'DELIVERY', zone = deliver && p.settings.delivery ? zoneFor(p.zones, i.address) : null, needsZone = deliver && !zone, lines = items.map((x) => ({ variantId: x.variantId, quantity: String(x.quantity) })), jurisdictions = !pickup && zone?.jurisdictions?.length ? zone.jurisdictions as string[] : null;
   if (!lines.length) return { priced: null, storeId, zone, needsZone, charge: null, goods: D(0) };
   const base = { customerId, coupons: i.coupons, jurisdictions, buyer: i.address?.region ? { region: i.address.region } : undefined }, alone = await price(db, storeId, { ...base, items: lines }, offers ? { offers } : {}), goods = alone.cart.subtotal.minus(alone.cart.discount), cost = zone && !(zone.freeAbove != null && goods.gte(zone.freeAbove)) ? D(zone.price) : D(0);
   if (cost.lte(0)) return { priced: alone, storeId, zone, needsZone, charge: null, goods };

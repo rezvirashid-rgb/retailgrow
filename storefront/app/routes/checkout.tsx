@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, useNavigate, type MetaArgs } from 'react-router';
 import { Totals, useQuote } from '../components/bill';
 import { Empty } from '../components/ui';
-import { api, ApiError } from '../lib/api';
+import { api, ApiError, signedIn } from '../lib/api';
 import { useBag, useInfo, useMoney } from '../lib/shop';
 
 export const meta = ({ matches }: MetaArgs) => [{ title: `Checkout | ${(matches[0]?.loaderData as any)?.info.name ?? ''}` }, { name: 'robots', content: 'noindex' }];
@@ -16,7 +16,7 @@ export default function Checkout() {
   const address = how === 'DELIVERY' ? { line: f.line, city: f.city, region: f.region, postalCode: f.postalCode } : null;
   const { quote, error: quoteError, refresh } = useQuote(bag.ready && bag.items.length ? { items: bag.items, coupons: bag.coupons, fulfilment: how, storeId: how === 'PICKUP' ? Number(store) : null, address: how === 'DELIVERY' ? { city: f.city, region: f.region, postalCode: f.postalCode } : null } : null);
   // A signed-in shopper does not type their details again.
-  useEffect(() => { api('/me').then((me) => { const a = me.addresses[0]; setF((x) => ({ ...x, name: x.name || me.name, phone: x.phone || me.phone || '', email: x.email || me.email || '', line: x.line || a?.line || '', city: x.city || a?.city || '', region: x.region || a?.region || '', postalCode: x.postalCode || a?.postalCode || '' })); }).catch(() => {}); }, []);
+  useEffect(() => { if (signedIn()) api('/me').then((me) => { const a = me.addresses[0]; setF((x) => ({ ...x, name: x.name || me.name, phone: x.phone || me.phone || '', email: x.email || me.email || '', line: x.line || a?.line || '', city: x.city || a?.city || '', region: x.region || a?.region || '', postalCode: x.postalCode || a?.postalCode || '' })); }).catch(() => {}); }, []);
   useEffect(() => { if (error) alarm.current?.focus(); }, [error]);
   const options = [
     ...(how === 'DELIVERY' && info.payment.cod && (quote?.delivery ? quote.delivery.cod : true) ? [{ key: 'COD', label: 'Cash on delivery', text: 'Pay when your order arrives.' }] : []),
