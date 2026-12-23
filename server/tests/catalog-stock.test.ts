@@ -89,11 +89,11 @@ describe('stock ledger', () => {
     await healthy(s);
   });
   it('sends large adjustments to someone else for approval', async () => {
-    const s = await shop('BD'), p = await product(s, { stock: '100', cost: '500' });
+    const s = await shop('BD'), p = await product(s, { stock: '100', cost: '500' }), m = await s.staff('Store Manager');
     const a = await s.api.post('/stock/adjustments', { warehouseId: s.warehouseId, type: 'ADJUSTMENT', note: 'Lost', lines: [{ variantId: p.variantId, quantity: '-50' }] });
     expect(a.status).toBe('PENDING'); expect(await onHand(s, p.variantId)).toBe(100);
     expect((await s.api.raw('POST', `/stock/adjustments/${a.id}/decision`, { approve: true })).code).toBe('SELF_APPROVAL');
-    const m = await s.staff('Store Manager'); await m.post(`/stock/adjustments/${a.id}/decision`, { approve: true });
+    await m.post(`/stock/adjustments/${a.id}/decision`, { approve: true });
     expect(await onHand(s, p.variantId)).toBe(50); await healthy(s);
     expect((await m.raw('POST', `/stock/adjustments/${a.id}/decision`, { approve: true })).code).toBe('INVALID_STATUS');
   });

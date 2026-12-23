@@ -28,7 +28,7 @@ export async function setTaxCodes(db: Uow, productId: number, codes: { countryCo
   await db.exec(`DELETE dbo.ProductTaxCodes WHERE TenantId = @tid AND ProductId = @productId`, { productId });
   await db.insertMany('ProductTaxCodes', codes.map((c) => ({ ProductId: productId, CountryCode: c.countryCode, TaxCode: c.taxCode })));
 }
-export const variantBySku = (db: Uow, sku: string) => db.one(`SELECT v.*, p.Title, p.TrackStock FROM dbo.ProductVariants v JOIN dbo.Products p ON p.TenantId = v.TenantId AND p.Id = v.ProductId WHERE v.TenantId = @tid AND v.SKU = @sku`, { sku });
+export const variantBySku = (db: Uow, sku: string) => db.one(`SELECT v.*, p.Title, p.TrackStock FROM dbo.ProductVariants v JOIN dbo.Products p ON p.TenantId = v.TenantId AND p.Id = v.ProductId WHERE v.TenantId = @tid AND (v.SKU = @sku OR v.Barcode = @sku) ORDER BY CASE WHEN v.SKU = @sku THEN 0 ELSE 1 END`, { sku });
 export const hasHistory = async (db: Uow, variantId: number) => !!(await db.one(`SELECT TOP 1 1 x FROM dbo.StockBalances WHERE TenantId = @tid AND VariantId = @variantId AND (OnHand <> 0 OR Reserved <> 0 OR Damaged <> 0 OR InTransit <> 0)`, { variantId }));
 
 /** Everything the till needs about a variant in one store. Filters by ids, exact code, or free text. */

@@ -56,7 +56,7 @@ export async function product(s: Shop, o: { title?: string; price?: string; cost
   const cats = await s.api.get('/categories'), categoryId = cats[0]?.id ?? (await s.api.post('/categories', { name: 'General' })).id, sku = `S-${uid()}`;
   const p = await s.api.post('/products', { title: o.title ?? `Item ${sku}`, categoryId, trackStock: o.trackStock, taxCodes: o.taxCode ? [{ countryCode: o.country ?? 'BD', taxCode: o.taxCode }] : undefined, allowLowMargin: true, variants: o.variants ?? [{ sku, barcode: `B${sku}`, price: o.price ?? '100' }] });
   const full = await s.api.get(`/products/${p.id}`), variantId = full.variants[0].id as number;
-  if (o.stock) await s.api.post('/stock/adjustments', { warehouseId: s.warehouseId, type: 'OPENING', note: 'Opening', lines: full.variants.map((v: any) => ({ variantId: v.id, quantity: o.stock, unitCost: o.cost ?? '50' })) });
+  if (Number(o.stock)) await s.api.post('/stock/adjustments', { warehouseId: s.warehouseId, type: 'OPENING', note: 'Opening', lines: full.variants.map((v: any) => ({ variantId: v.id, quantity: o.stock, unitCost: o.cost ?? '50' })) });
   return { productId: p.id as number, categoryId: categoryId as number, variantId, variants: full.variants as any[], sku: full.variants[0].sku as string, barcode: full.variants[0].barcode as string };
 }
 /** Balances match the ledger, inventory in the books matches stock value, and every journal balances. */

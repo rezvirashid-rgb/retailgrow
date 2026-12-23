@@ -2,9 +2,11 @@ import { z } from 'zod';
 import { can, requirePerm } from '../../shared/context';
 import { badRequest } from '../../shared/errors';
 import { parseCsv } from '../../shared/csv';
-import { amount, day, defineRoutes, id, optText, quantity0, rowVer, text } from '../../shared/http';
+import { amount, day, defineRoutes, id, optText, quantity, quantity0, rowVer, text } from '../../shared/http';
 import * as repo from './inventory.repo';
 import * as svc from './inventory.service';
+import * as more from './movements.repo';
+import * as moves from './transfers.service';
 export const { router, route } = defineRoutes('/stock');
 const flag = z.enum(['true', 'false']).transform((v) => v === 'true').optional();
 const signed = z.union([z.string(), z.number()]).transform((v) => String(v).trim()).refine((v) => /^-?\d{1,8}(\.\d{1,3})?$/.test(v) && Number(v) !== 0, 'Enter a quantity other than zero');
@@ -24,3 +26,13 @@ route({ method: 'patch', path: '/warehouses/:id', tag: 'Warehouses', summary: 'E
   const w = await db.get('Warehouses', params.id, 'Warehouse'); requirePerm(ctx, 'warehouses.write', w.storeId);
   if (body.status === 'INACTIVE') { const x = (await repo.warehouses(db)).find((y) => y.id === w.id)!; if (x.isStoreDefault) throw badRequest('This is the store’s selling warehouse. Choose another one for the store first.'); if (x.skuCount) throw badRequest('This warehouse still holds stock'); }
   await db.update('Warehouses', w.id, { Name: body.name, Address: body.address, TransferEligible: body.transferEligible, Status: body.status }, body.rowVer); await db.audit('UPDATE', 'Warehouses', w.id, { before: w, after: body }); } });
+
+route({ method: 'get', path: '/transfers', tag: 'Transfers', summary: 'Transfers', perm: 'stock.read', list: true, query: z.object({ status: z.enum(['REQUESTED', 'APPROVED', 'DISPATCHED', 'RECEIVED', 'REJECTED', 'CANCELLED']).optional() }), handler: ({ db, query }) => more.transfers(db, query, db.inStores('fw.StoreId', 'stock.read'), db.inStores('tw.StoreId', 'stock.read')) });
+route({ method: 'post', path: '/transfers', tag: 'Transfers', summary: 'Request a transfer', perm: 'stock.transfer', status: 201, body: z.object({ fromWarehouseId: id, toWarehouseId: id, note: optText(500), lines: z.array(z.object({ variantId: id, quantity })).min(1).max(500) }), handler: ({ db, body }) => moves.requestTransfer(db, body) });
+route({ method: 'get', path: '/transfers/:id', tag: 'Transfers', summary: 'One transfer', perm: 'stock.read', handler: ({ db, params }) => moves.transfer(db, params.id) });
+route({ method: 'post', path: '/transfers/:id/actions', tag: 'Transfers', summary: 'Approve, reject, dispatch, receive or cancel', perm: ['stock.transfer', 'stock.transfer_approve'], body: z.object({ action: z.enum(['approve', 'reject', 'dispatch', 'receive', 'cancel']), note: optText(300), lines: z.array(z.object({ lineId: id, quantity: quantity0, damaged: quantity0.optional(), note: optText(200) })).max(500).optional() }), handler: ({ db, params, body }) => moves.actTransfer(db, params.id, body) });
+route({ method: 'get', path: '/counts', tag: 'Stock counts', summary: 'Stock counts', perm: 'stock.read', list: true, query: z.object({ status: z.enum(['COUNTING', 'REVIEW', 'COMPLETED', 'CANCELLED']).optional() }), handler: ({ db, query }) => more.counts(db, query, db.inStores('w.StoreId', 'stock.read')) });
+route({ method: 'post', path: '/counts', tag: 'Stock counts', summary: 'Start a count', perm: 'stock.count', status: 201, body: z.object({ warehouseId: id, categoryId: id.nullish(), blind: z.boolean().default(true), note: optText(500) }), handler: ({ db, body }) => moves.startCount(db, body) });
+route({ method: 'get', path: '/counts/:id', tag: 'Stock counts', summary: 'One count', perm: 'stock.read', handler: ({ db, params }) => moves.count(db, params.id) });
+route({ method: 'post', path: '/counts/:id/lines', tag: 'Stock counts', summary: 'Enter counted quantities', perm: 'stock.count', body: z.object({ add: z.boolean().default(false), lines: z.array(z.object({ variantId: id.optional(), code: z.string().trim().max(60).optional(), quantity: quantity0 })).min(1).max(500) }), handler: ({ db, params, body }) => moves.enterCounts(db, params.id, body) });
+route({ method: 'post', path: '/counts/:id/actions', tag: 'Stock counts', summary: 'Submit, reopen, approve or cancel', perm: ['stock.count', 'stock.approve'], body: z.object({ action: z.enum(['submit', 'reopen', 'approve', 'cancel']), uncounted: z.enum(['IGNORE', 'ZERO']).optional(), note: optText(300) }), handler: ({ db, params, body }) => moves.actCount(db, params.id, body) });

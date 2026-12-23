@@ -1,4 +1,4 @@
-import { D, businessDate, round } from '@rf/shared';
+import { D, businessDate, round, type Permission } from '@rf/shared';
 import { can, requirePerm } from '../../shared/context';
 import { badRequest, rule } from '../../shared/errors';
 import type { Row, Uow } from '../../shared/uow';
@@ -6,6 +6,7 @@ import { variantBySku } from '../catalog/catalog.repo';
 import { post, type PostLine } from '../finance/posting.service';
 import { getSettings } from '../settings/settings.service';
 import * as repo from './inventory.repo';
+import { otherApprovers } from './movements.repo';
 import * as stock from './stock.repo';
 import { activeWarehouse, averageCosts, moveStock, receiveCost, type Move } from './stock.service';
 
@@ -33,10 +34,14 @@ export async function createAdjustment(db: Uow, i: { warehouseId: number; type: 
   if (auto) await apply(db, id);
   return { id, status: auto ? 'COMPLETED' : 'PENDING' };
 }
+/** Two people must be involved, unless the business only has one person who could approve. */
+export async function assertNotSelf(db: Uow, by: number | null, perm: Permission, storeId: number, message: string) {
+  if (by !== null && by === db.ctx.userId && await otherApprovers(db, perm, storeId) > 0) throw rule('SELF_APPROVAL', message);
+}
 export async function decideAdjustment(db: Uow, id: number, approve: boolean, note?: string | null) {
   const a = await db.get('StockAdjustments', id, 'Adjustment'), w = await activeWarehouse(db, a.warehouseId);
   requirePerm(db.ctx, 'stock.approve', w.storeId);
-  if (approve && a.createdBy === db.ctx.userId) throw rule('SELF_APPROVAL', 'Someone else must approve an adjustment you created');
+  if (approve) await assertNotSelf(db, a.createdBy, 'stock.approve', w.storeId, 'Someone else must approve an adjustment you created');
   if (!approve) { await db.transition('StockAdjustments', id, ['PENDING'], 'REJECTED', { ApprovedBy: db.ctx.userId, ApprovedAt: new Date() }, note); await db.audit('REJECT', 'StockAdjustments', id); return; }
   await apply(db, id);
 }
