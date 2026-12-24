@@ -1,5 +1,5 @@
 /**
- * Automated accessibility scan (axe, WCAG 2.1 A and AA) of every shop page and the online-shop back-office screens.
+ * Automated accessibility scan (axe, WCAG 2.1 A and AA) of every shop page and every back-office screen a business uses.
  *   BASE=http://localhost:4000 STORE_PORT=3000 node e2e/access.cjs
  * Needs seeded demo data, the API and the storefront. It reads only.
  */
@@ -23,6 +23,6 @@ const BASE = process.env.BASE ?? 'http://localhost:4000', port = process.env.STO
   { const c = await b.newContext(devices['Pixel 7']); await c.addInitScript(() => localStorage.setItem('view', '3d')); const p = await c.newPage(); for (const path of ['/', '/c/apparel']) { await p.goto(`http://nokshi.localhost:${port}${path}`); await p.locator('canvas').waitFor({ timeout: 30_000 }); await scan(p, `phone 3D ${path}`); } await c.close(); }
   const c = await b.newContext({ viewport: { width: 1440, height: 900 }, bypassCSP: true }), p = await c.newPage(); await p.goto(BASE); await scan(p, 'back office sign-in');
   await p.getByLabel('Email').fill('owner@demo.test'); await p.locator('[name=password]').fill(PASSWORD); await p.getByRole('button', { name: 'Sign in', exact: true }).click(); await p.locator('nav').first().waitFor({ timeout: 60_000 });
-  for (const path of ['/online', '/online/products', '/online/rooms', '/online/reviews', '/online/figures', '/orders']) { await p.goto(BASE + path); await p.locator('main h1').first().waitFor({ timeout: 30_000 }); await scan(p, `back office ${path}`); }
+  for (const path of ['/', '/pos', '/reports', '/sales', '/orders', '/returns', '/shifts', '/offline-sales', '/customers', '/customers/new', '/customer-groups', '/customer-groups/new', '/follow-ups', '/complaints', '/complaints/new', '/products', '/products/new', '/categories', '/prices', '/coupons', '/labels', '/stock', '/stock/transfers', '/stock/transfers/new', '/stock/counts', '/stock/adjustments', '/stock/adjustments/new', '/stock/check', '/purchase-orders', '/purchase-orders/new', '/goods-receipts', '/supplier-invoices', '/purchase-returns', '/suppliers', '/suppliers/new', '/expenses', '/payments', '/balances', '/tax', '/statements', '/accounts', '/journals', '/journals/new', '/periods', '/marketing/campaigns', '/marketing/campaigns/new', '/marketing/templates', '/marketing/messages', '/loyalty', '/online', '/online/products', '/online/rooms', '/online/reviews', '/online/figures', '/employees', '/employees/new', '/attendance', '/settings', '/settings/stores', '/settings/roles', '/settings/taxes', '/settings/connections', '/developers', '/refunds', '/audit-log', '/account']) { await p.goto(BASE + path); await p.locator('main h1, main [role=region], main input').first().waitFor({ timeout: 30_000 }); await scan(p, `back office ${path}`); }
   console.log(`\n${seen} pages scanned, ${bad} problems.`); await b.close(); process.exit(bad ? 1 : 0);
 })();

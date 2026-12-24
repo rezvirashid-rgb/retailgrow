@@ -79,6 +79,7 @@ describe('buying', () => {
   });
   it('charges delivery with tax, invoices it, and collects the cash at the door', async () => {
     const o = await openShop(), p = await product(o.s, { price: '1150', cost: '500', stock: '20' }); await publish(o, p); const me = person(), items = [{ variantId: p.variantId, quantity: 2 }];
+    expect(JSON.stringify(await o.s.api.get('/pos/products'))).not.toContain('"CHARGE"'); // the delivery charge is for online orders, not for the till
     expect(ok(await o.web('POST', '/quote', { items }))).toMatchObject({ total: 2300, delivery: null, noDelivery: false }); const q = ok(await o.web('POST', '/quote', { items, fulfilment: 'DELIVERY', address: home })); expect(q).toMatchObject({ subtotal: 2300, total: 2360, delivery: { zone: 'Dhaka', price: 60, freeIn: 2700, cod: true } }); expect(ok(await o.web('POST', '/quote', { items: [{ variantId: p.variantId, quantity: 5 }], fulfilment: 'DELIVERY', address: home })).delivery.price).toBe(0);
     const body = { ref: randomUUID(), ...me, items, fulfilment: 'DELIVERY', address: home, pay: { type: 'COD' }, total: 2360, giftNote: 'With love' }, r = ok(await o.web('POST', '/orders', body)), again = ok(await o.web('POST', '/orders', body)); expect(again.token).toBe(r.token);
     expect((await o.web('POST', '/orders', { ...body, ref: randomUUID(), total: 1 })).code).toBe('TOTAL_CHANGED'); await drain(o.s.tenantId); expect(systemOutbox.findLast((m) => m.to === me.email)!.text).toContain(r.token);

@@ -11,9 +11,11 @@ import { key, product, shop, uid, type Shop } from './kit';
 const today = new Date().toISOString().slice(0, 10), idem = () => ({ 'idempotency-key': key() });
 type Ids = Record<string, number>;
 /** Every record number is unique across all tables, so a number that leaks can be traced to its owner. */
+/** Other test files write at the same time, so renumbering can be chosen as a deadlock victim. */
+const again = async (run: () => Promise<unknown>) => { for (let round = 1; ; round++) try { return await run(); } catch (e) { if ((e as { number?: number }).number !== 1205 || round === 5) throw e; await new Promise((r) => setTimeout(r, 50 * round)); } };
 async function spread(offset: number) {
   const db = await openAdmin('rf_test');
-  try { const tables = (await db.query(`SELECT t.name FROM sys.tables t JOIN sys.identity_columns i ON i.object_id = t.object_id ORDER BY t.name`)).recordset; for (const [n, { name }] of tables.entries()) await db.query(`DBCC CHECKIDENT ('dbo.${name}', RESEED, ${(n + 1) * 1_000_000 + offset}) WITH NO_INFOMSGS`); } finally { await db.close(); }
+  try { const tables = (await db.query(`SELECT t.name FROM sys.tables t JOIN sys.identity_columns i ON i.object_id = t.object_id ORDER BY t.name`)).recordset; for (const [n, { name }] of tables.entries()) await again(() => db.query(`DBCC CHECKIDENT ('dbo.${name}', RESEED, ${(n + 1) * 1_000_000 + offset}) WITH NO_INFOMSGS`)); } finally { await db.close(); }
 }
 /** One business that has used nearly everything. */
 async function business(): Promise<{ s: Shop; ids: Ids }> {

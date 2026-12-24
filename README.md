@@ -24,6 +24,7 @@ The seed prints the demo logins. They are public, so never load demo data on a s
 | [A day in the shop](docs/SHOP-TEST.md) | 20 tasks to try by hand |
 | [Online shop guide](docs/ONLINE-SHOP-GUIDE.md) | For the business that runs a shop |
 | [Runbook](docs/RUNBOOK.md) | Installing, updating, backups, when something is wrong |
+| [Staff procedures](docs/SOP.md) | Daily, weekly and month-end work for shop staff |
 | [Coverage](docs/coverage.md) | Every line of the requirements, where it is and how it is tested |
 | [Plan](docs/PLAN.md), [online shop plan](docs/ONLINE-SHOP-PLAN.md), [design](docs/DESIGN.md), [progress](docs/PROGRESS.md) | How it was decided |
 
@@ -46,5 +47,5 @@ npm test                       # unit and integration tests, on a real SQL Serve
 ```
 Browser tests in `e2e/` need the demo data and the running apps; each file says what it needs at the top:
 `shop-day.cjs` (20 shop tasks), `joined.cjs` (15 tasks across online shop and till), `storefront.cjs`,
-`shop-open.cjs` (a new business opens its shop), `access.cjs` (accessibility), `load.mjs` (many cashiers at once).
+`shop-open.cjs` (a new business opens its shop), `countries.cjs` (Nepal and US tills, offline sale, a new country), `access.cjs` (accessibility), `load.mjs` (many cashiers at once).
 The sign-in limit is per address, so repeated runs from one computer can be refused for 15 minutes.

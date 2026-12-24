@@ -75,10 +75,11 @@ Screens are menu names; API paths are under `/api/v1`. Tests are in `server/test
 |---|---|
 | Unit and integration tests | `npm test` |
 | End to end: sale, return, stock and ledgers agree | `e2e/shop-day` (20 tasks), `e2e/joined` (15), Bangladesh |
-| End to end in Nepal and the US | Server: `finance`, `shop`. Screens: the online shop buys in both (`e2e/storefront`). Till screens: not run |
+| End to end in Nepal and the US | Server: `finance`, `shop`. Screens: the till sells, returns and balances in both (`e2e/countries`); the online shop buys in both (`e2e/storefront`) |
 | Performance | `e2e/load`: 50 cashiers, checkout p95 87 ms on the build machine. Report export and queue throughput not measured |
-| Accessibility | `e2e/access`: shop pages and online-shop screens. Other back-office screens not scanned |
+| Accessibility | `e2e/access`: 89 shop and back-office screens, no problems. Record detail screens and the platform console not scanned |
 | Recovery | Restore drill done. Webhook replay and failed-job retry: `marketing`, `developer` |
+| Staff procedures | [SOP.md](SOP.md) |
 | UAT sign-off, tax and SOP sign-off, alert routing | **Yours to do.** The software cannot do these |
 
 ## Added beyond the document

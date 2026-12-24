@@ -56,7 +56,7 @@ const Grid = ({ children, className }: { children: ReactNode; className?: string
 
 export function CountryPage() {
   const { code } = useParams(), [params] = useSearchParams(), q = useCountries(), from = code ?? params.get('from');
-  return <><Back to="/admin/countries">Countries</Back><Load query={q}>{(cs) => { const row = cs.find((c) => c.code === from); return code && !row ? <div className="card p-6">There is no country with this code.</div> : <Editor key={from ?? 'blank'} row={code ? row : undefined} start={code ? row!.pack : row ? { ...row.pack, code: '', name: '', phonePrefix: '+', timezones: [], currency: { ...row.pack.currency, code: '', symbol: '' }, complianceNotes: [] } : blank()} all={cs} />; }}</Load></>;
+  return <><Back to="/admin/countries">Countries</Back><Load query={q}>{(cs) => { const row = cs.find((c) => c.code === from); return code && !row ? <div className="card p-6">There is no country with this code.</div> : <Editor key={from ?? 'blank'} row={code ? row : undefined} start={code ? row!.pack : row ? { ...row.pack, code: '', name: '', phonePrefix: '+', timezones: [], currency: { ...row.pack.currency, code: '', symbol: '', major: '', minor: '' }, complianceNotes: [] } : blank()} all={cs} />; }}</Load></>;
 }
 function Editor({ row, start, all }: { row?: CountryRow; start: CountryPack; all: CountryRow[] }) {
   const [draft, setDraft] = useState(start), [errors, setErrors] = useState<Record<string, string>>({}), [message, setMessage] = useState<string | null>(null), [busy, setBusy] = useState(false), [offer, setOffer] = useState(row ? row.status === 'ACTIVE' : false), go = useNavigate(), client = useQueryClient(), zones = Intl.supportedValuesOf('timeZone');

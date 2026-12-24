@@ -26,7 +26,8 @@ Source of truth for resuming work. The full scope is in [PLAN.md](PLAN.md); the 
 A page appears in the menu (`client/src/app/nav.ts`) only once it exists.
 
 ## Not verified yet
-- Till and back-office browser tests for Nepal and the US. The online shop was not tried on a real phone.
+- The online shop was not tried on a real phone. Till screens in Nepal and the US are covered by `e2e/countries.cjs`.
+- Two server tests can fail rarely when files run in parallel. `security` hit a deadlock while renumbering tables (retry added). `marketing` once did not credit a campaign sale; seen once in about 20 runs, cause not found.
 - Nepal CBMS connector (promised in PLAN.md): needs the specification from `ird.gov.np`.
 - Docker image rebuilt and smoke-tested on an empty database after step 5.
 - On shutdown the server reports not ready and keeps serving for `DRAIN_SECONDS`. Behind a load balancer nothing is lost; without one, a connection opened at the instant the port closes is refused.
