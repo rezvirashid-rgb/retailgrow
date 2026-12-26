@@ -40,3 +40,64 @@ F-038,M-CTY,,"Bangladesh, Nepal and US selling"
 F-039,M-CTY,,Nepal tax office connector (CBMS)
 F-040,M-INT,,Automatic payment in Bangladesh
 F-041,M-OPS,,Release readiness
+F-042,M-SEL,F-012,Hold and resume a sale
+F-043,M-SEL,F-012,Often bought together
+F-044,M-SEL,F-012,X and Z till reports
+F-045,M-CAT,,Barcode labels
+F-046,M-STK,,Warehouses and bins
+F-047,M-STK,,Reorder suggestions
+F-048,M-STK,,Stock check
+F-049,M-CRM,,"Timeline, insights and RFM scores"
+F-050,M-PUR,,Supplier records
+F-051,M-PUR,,Supplier performance report
+F-052,M-FIN,,"Tax summary, sales book and purchase book"
+F-053,M-FIN,,Financial statements
+F-054,M-FIN,,Exchange rates for combined reports
+F-055,M-MKT,F-025,Loyalty tiers and point expiry
+F-056,M-INT,,"SMS, email and WhatsApp connections"
+F-057,M-WEB,,Delivery areas and prices
+F-058,M-WEB,,Own web address
+F-059,M-WEB,,"Saved bag, reminder and wish list"
+F-060,M-WEB,,Visit and order figures
+F-061,M-PLT,,"Companies, stores and tills"
+F-062,M-PLT,,Attendance
+F-063,M-PLT,,Notifications
+F-064,M-PLT,,Global search
+F-065,M-PLT,,Light and dark mode
+F-066,M-PLT,,Column chooser and unsaved-typing warning
+F-067,M-OPS,,Backup and restore drill
+F-068,M-OPS,,Health checks and metrics
+F-069,M-SEL,,Direct receipt printing and cash drawer
+F-070,M-OPS,,Alerts
+F-071,M-OPS,,Outside security test
+F-072,M-INT,,Live payment and message trials
+F-073,M-CRM,,Customer data export and erase
+F-074,M-CTY,,Bangla and Nepali screens
+F-075,M-MKT,,Gift cards and store credit
+F-076,M-SEL,,One-step exchange
+F-077,M-SEL,,Receipts by message
+F-078,M-WEB,,Courier booking
+F-079,M-WEB,,Online return requests
+F-080,M-WEB,,Back-in-stock alerts
+F-081,M-CAT,,Wholesale price tiers
+F-082,M-SEL,,Quotations
+F-083,M-FIN,,Bank statement matching
+F-084,M-RPT,,Scheduled report emails
+F-085,M-STK,,Phone camera scanning
+F-086,M-STK,,Batch and expiry tracking
+F-087,M-STK,,"Serial numbers, IMEI and warranty"
+F-088,M-CAT,,Bundles
+F-089,M-SEL,,Weighing-scale barcodes
+F-090,M-WEB,,Pre-orders
+F-091,M-SEL,,Instalment sales
+F-092,M-RPT,,Staff targets and commission
+F-093,M-PLT,,Rosters and payroll export
+F-094,M-SEL,,Customer-facing display
+F-095,M-INT,,Facebook and Google product feeds
+F-096,M-INT,,Daraz marketplace
+F-097,M-PLT,,Phone app
+F-098,M-RPT,,Demand forecast
+F-099,M-PUR,,Foreign-currency purchasing
+F-100,M-FIN,,Budgets and fixed assets
+F-101,M-PLT,,Subscription billing
+F-102,M-PLT,F-001,Company single sign-on

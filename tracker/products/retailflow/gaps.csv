@@ -1,15 +1,18 @@
-id,category,ref,title,impact,priority,action,owner,status
-G-01,Integration,M-CTY,Nepal CBMS connector not written,Cannot be used where CBMS reporting is required,P1,"Approve access to ird.gov.np, then build",Unassigned,Open
-G-02,Business,M-CTY,Tax rates and invoice layouts not confirmed by an accountant,Risk of non-compliant invoices,P1,Accountant review per country,Unassigned,Open
-G-03,Business,M-OPS,No user acceptance testing or sign-off,Release cannot go to production,P1,Plan UAT by role,Unassigned,Open
-G-04,Technical,M-OPS,No staging or production environment,Nothing can be used outside the build machine,P1,Choose hosting and deploy staging,Unassigned,Open
-G-05,Technical,M-OPS,No written or rehearsed rollback,A bad release is slow to undo; database changes only go forward,P1,Write procedure: previous image plus backup restore,Unassigned,Open
-G-06,Integration,M-INT,"bKash, Nagad, SSLCommerz and Fonepay are confirmed by staff",Extra work and fraud risk,P2,"Automatic confirmation, SSLCommerz first",Unassigned,Open
-G-07,Integration,M-INT,Payment and messaging providers tested only against stand-ins,Live behaviour unknown,P2,Test with sandbox and merchant accounts,Unassigned,Open
-G-08,Functional,M-SEL,"Barcode scanner, receipt printer and cash drawer not tried",Counter setup may need changes,P2,Try with real hardware,Unassigned,Open
-G-09,Technical,M-WEB,3D shop not tried on a real phone,Speed on common phones unknown,P2,Test on two mid-range phones,Unassigned,Open
-G-10,Technical,M-OPS,"Browser tests are run by hand, not in CI",Screen faults can slip in,P2,Add to CI,Unassigned,Open
-G-11,Security,M-OPS,No outside penetration test,Unknown weaknesses on a public server,P2,Commission before production,Unassigned,Open
-G-12,Technical,M-OPS,Alert routing not set up,Failures may go unnoticed,P2,Connect metrics and logs to alerts,Unassigned,Open
-G-13,Technical,M-RPT,Report export and queue throughput not measured,Unknown limits at scale,P3,Add to load test,Unassigned,Open
-G-14,Functional,M-WEB,No courier booking; tracking numbers typed by staff,Manual work per order,P3,"Decide on Pathao, Steadfast, RedX",Unassigned,Open
+id,category,ref,title,impact,priority,action,owner,status,updated
+G-01,Integration,M-CTY,Nepal CBMS connector not written,Cannot be used where CBMS reporting is required,P1,"Approve access to ird.gov.np, then build",Unassigned,Open,2026-12-26
+G-02,Business,M-CTY,Tax rates and invoice layouts not confirmed by an accountant,Risk of non-compliant invoices,P1,Accountant review per country,Unassigned,Open,2026-12-26
+G-03,Business,M-OPS,No user acceptance testing or sign-off,Release cannot go to production,P1,Plan UAT by role,Unassigned,Open,2026-12-26
+G-04,Technical,M-OPS,No staging or production environment,Nothing can be used outside the build machine,P1,Choose hosting and deploy staging,Unassigned,Open,2026-12-26
+G-05,Technical,M-OPS,No written or rehearsed rollback,A bad release is slow to undo; database changes only go forward,P1,Write procedure: previous image plus backup restore,Unassigned,Open,2026-12-26
+G-06,Integration,M-INT,"bKash, Nagad, SSLCommerz and Fonepay are confirmed by staff",Extra work and fraud risk,P2,"Automatic confirmation, SSLCommerz first",Unassigned,Open,2026-12-26
+G-07,Integration,M-INT,Payment and messaging providers tested only against stand-ins,Live behaviour unknown,P2,Test with sandbox and merchant accounts,Unassigned,Open,2026-12-26
+G-08,Functional,M-SEL,"Barcode scanner, receipt printer and cash drawer not tried",Counter setup may need changes,P2,Try with real hardware,Unassigned,Open,2026-12-26
+G-09,Technical,M-WEB,3D shop not tried on a real phone,Speed on common phones unknown,P2,Test on two mid-range phones,Unassigned,Open,2026-12-26
+G-10,Technical,M-OPS,"Browser tests are run by hand, not in CI",Screen faults can slip in,P2,Add to CI,Unassigned,Open,2026-12-26
+G-11,Security,M-OPS,No outside penetration test,Unknown weaknesses on a public server,P2,Commission before production,Unassigned,Open,2026-12-26
+G-12,Technical,M-OPS,Alert routing not set up,Failures may go unnoticed,P2,Connect metrics and logs to alerts,Unassigned,Open,2026-12-26
+G-13,Technical,M-RPT,Report export and queue throughput not measured,Unknown limits at scale,P3,Add to load test,Unassigned,Open,2026-12-26
+G-14,Functional,M-WEB,No courier booking; tracking numbers typed by staff,Manual work per order,P3,"Decide on Pathao, Steadfast, RedX",Unassigned,Open,2026-12-26
+G-15,Functional,M-SEL,Receipts print only through the browser; ESC/POS promised in PLAN.md is not built,A dialog on every receipt and no automatic drawer,P2,Build direct printing (release 1.0),Unassigned,Open,2026-12-26
+G-16,Functional,M-CTY,Screen text is fixed English; PLAN.md said built for translation,Bangla and Nepali screens need text moved out of the code first,P2,Move text into language files (release 1.1),Unassigned,Open,2026-12-26
+G-17,Technical,M-OPS,Some built features have no automated test,They can break unnoticed,P2,"Add tests: together, labels, supplier report, dark mode, column chooser, backup drill",Unassigned,Open,2026-12-26

@@ -95,3 +95,5 @@ public API and webhooks; and the online shop with its 3D rooms ([plan](ONLINE-SH
   `ird.gov.np`, which the build machine could not reach. Sales can be sent out meanwhile through webhooks.
   Enlistment with the tax office is yours either way.
 - Courier booking, scales and card terminals are not connected.
+- The plan said receipts could print as ESC/POS. They print through the browser only, and the cash drawer is not opened.
+- The plan said the screens would be built for translation. Screen text is fixed English.

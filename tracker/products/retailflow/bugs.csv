@@ -1,8 +1,8 @@
-id,story_id,test_id,title,severity,status,found_date,resolution,fixed_in
-B-001,US-031,,Order tracking page crashed when opened directly,S2,Verified,2026-12-23,The tracking answer now includes the payment choices,7766306
-B-002,US-031,,"Shop showed ""Something went wrong"" instead of the reason for a refusal",S2,Verified,2026-12-23,Read the message from the right field,7766306
-B-003,US-035,,A product priced only for another country showed online with no warning,S3,Fixed,2026-12-23,"A ""No price"" label in the product list",7766306
-B-004,US-012,,The online delivery charge appeared on the till as a free item,S3,Verified,2026-12-24,Charge items are left out of till lists,43ee174
-B-005,US-037,,A country copied from another kept its currency words,S3,Verified,2026-12-24,Currency words are cleared on copy,43ee174
-B-006,US-003,,Security test could fail with a database deadlock while preparing data,S4,Fixed,2026-12-24,The test setup retries,43ee174
-B-007,US-026,,Campaign sale was not credited once in about 20 test runs; cause unknown,S3,Open,2026-12-24,,
+id,story_id,test_id,title,severity,status,found_date,resolution,fixed_in,updated
+B-001,US-031,,Order tracking page crashed when opened directly,S2,Verified,2026-12-23,The tracking answer now includes the payment choices,7766306,2026-12-23
+B-002,US-031,,"Shop showed ""Something went wrong"" instead of the reason for a refusal",S2,Verified,2026-12-23,Read the message from the right field,7766306,2026-12-23
+B-003,US-035,,A product priced only for another country showed online with no warning,S3,Fixed,2026-12-23,"A ""No price"" label in the product list",7766306,2026-12-23
+B-004,US-012,,The online delivery charge appeared on the till as a free item,S3,Verified,2026-12-24,Charge items are left out of till lists,43ee174,2026-12-24
+B-005,US-037,,A country copied from another kept its currency words,S3,Verified,2026-12-24,Currency words are cleared on copy,43ee174,2026-12-24
+B-006,US-003,,Security test could fail with a database deadlock while preparing data,S4,Fixed,2026-12-24,The test setup retries,43ee174,2026-12-24
+B-007,US-026,,Campaign sale was not credited once in about 20 test runs; cause unknown,S3,Open,2026-12-24,,,2026-12-24

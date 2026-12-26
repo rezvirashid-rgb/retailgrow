@@ -10,3 +10,4 @@ playwright-report/
 server/storage-test/
 storefront/build/
 .react-router/
+__pycache__/

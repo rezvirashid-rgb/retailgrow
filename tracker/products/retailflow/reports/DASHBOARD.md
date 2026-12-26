@@ -2,26 +2,28 @@
 
 # RetailFlow: delivery dashboard
 
-Built 2026-12-26.
+Last updated 2026-12-26.
+
+**65 built, 6 yet to be built, 34 proposed.** See [STATUS.md](STATUS.md) for each one.
 
 ## Completion by module
 
 | Module | Stories | Tasks done | Stories done | With passing test | UAT passed | In production |
 |---|---|---|---|---|---|---|
-| Platform and access | 5 | 100% | 100% | 100% | 0% | 0% |
-| Catalogue and pricing | 4 | 100% | 100% | 100% | 0% | 0% |
-| Customers and CRM | 2 | 100% | 100% | 100% | 0% | 0% |
-| Selling | 6 | 100% | 100% | 100% | 0% | 0% |
-| Stock and warehouses | 3 | 100% | 100% | 100% | 0% | 0% |
-| Purchasing | 2 | 100% | 100% | 100% | 0% | 0% |
-| Finance and tax | 2 | 100% | 100% | 100% | 0% | 0% |
-| Marketing and loyalty | 2 | 100% | 100% | 100% | 0% | 0% |
+| Platform and access | 11 | 100% | 100% | 82% | 0% | 0% |
+| Catalogue and pricing | 5 | 100% | 100% | 80% | 0% | 0% |
+| Customers and CRM | 3 | 100% | 100% | 100% | 0% | 0% |
+| Selling | 9 | 100% | 100% | 89% | 0% | 0% |
+| Stock and warehouses | 6 | 100% | 100% | 100% | 0% | 0% |
+| Purchasing | 4 | 100% | 100% | 75% | 0% | 0% |
+| Finance and tax | 5 | 100% | 100% | 100% | 0% | 0% |
+| Marketing and loyalty | 3 | 100% | 100% | 100% | 0% | 0% |
 | Reporting | 1 | 100% | 100% | 100% | 0% | 0% |
-| Integrations | 3 | 60% | 67% | 67% | 0% | 0% |
-| Online shop | 7 | 100% | 100% | 100% | 0% | 0% |
+| Integrations | 4 | 67% | 75% | 75% | 0% | 0% |
+| Online shop | 11 | 100% | 100% | 100% | 0% | 0% |
 | Countries and compliance | 3 | 60% | 67% | 67% | 0% | 0% |
-| Release and operations | 4 | 0% | 0% | 0% | 0% | 0% |
-| **Total** | 44 | 88% | 86% | 86% | 0% | 0% |
+| Release and operations | 6 | 25% | 33% | 17% | 0% | 0% |
+| **Total** | 71 | 91% | 92% | 83% | 0% | 0% |
 
 ## Delivery milestones
 
@@ -33,6 +35,9 @@ Built 2026-12-26.
 | MS-04 | Staging | No date | Not started | 20 shop tasks pass on a hosted copy |
 | MS-05 | UAT and sign-off | No date | Not started | All release stories Passed; three sign-offs recorded |
 | MS-06 | Production | No date | Not started | Deployed with rollback rehearsed |
+| MS-07 | Version 1.1: daily gains | No date | Not started | Approved 1.1 stories Done and accepted |
+| MS-08 | Version 1.2: more shop types | No date | Not started | Approved 1.2 stories Done and accepted |
+| MS-09 | Version 2.0: growth | No date | Not started | Approved 2.0 stories Done and accepted |
 
 ## Pending stories
 
@@ -98,6 +103,9 @@ _None._
 | G-10 | Technical | P2 | Browser tests are run by hand, not in CI | Add to CI |
 | G-11 | Security | P2 | No outside penetration test | Commission before production |
 | G-12 | Technical | P2 | Alert routing not set up | Connect metrics and logs to alerts |
+| G-15 | Functional | P2 | Receipts print only through the browser; ESC/POS promised in PLAN.md is not built | Build direct printing (release 1.0) |
+| G-16 | Functional | P2 | Screen text is fixed English; PLAN.md said built for translation | Move text into language files (release 1.1) |
+| G-17 | Technical | P2 | Some built features have no automated test | Add tests: together, labels, supplier report, dark mode, column chooser, backup drill |
 | G-13 | Technical | P3 | Report export and queue throughput not measured | Add to load test |
 | G-14 | Functional | P3 | No courier booking; tracking numbers typed by staff | Decide on Pathao, Steadfast, RedX |
 
@@ -105,6 +113,15 @@ _None._
 
 | Release | Version | Environment | Status | Date | Commit | Rollback |
 |---|---|---|---|---|---|---|
-| R-0.1 | 0.1.0 | Development | Deployed | 2026-12-24 | 43ee174 | Untested |
+| R-0.1 | 0.1.0 | Development | Deployed | 2026-12-26 | f848efd | Untested |
 | R-0.1 | 0.1.0 | Staging | Not deployed |  |  | Not needed |
 | R-0.1 | 0.1.0 | Production | Not deployed |  |  | Not needed |
+
+## Traceability warnings
+
+- US-046: Done without a passing test
+- US-048: Done without a passing test
+- US-054: Done without a passing test
+- US-068: Done without a passing test
+- US-069: Done without a passing test
+- US-070: Done without a passing test

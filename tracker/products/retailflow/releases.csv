@@ -1,3 +1,7 @@
-id,version,date,commit,status,qa_signoff,product_signoff,business_signoff,notes
-R-0.1,0.1.0,,43ee174,In testing,,,,Everything built so far. No version tag yet. Not signed off.
-R-0.2,0.2.0,,,Planned,,,,Items blocked on outside documents
+id,version,date,commit,status,qa_signoff,product_signoff,business_signoff,notes,updated
+R-0.1,0.1.0,,f848efd,In testing,,,,Everything built so far. CI green on this commit. No version tag yet. Not signed off.,2026-12-26
+R-0.2,0.2.0,,,Planned,,,,"Nepal tax connector and Bangladesh automatic payment, waiting for official documents",2026-12-26
+R-1.0,1.0,,,Planned,,,,Go live: safe to use for real,2026-12-26
+R-1.1,1.1,,,Planned,,,,Daily gains: what shops ask for first,2026-12-26
+R-1.2,1.2,,,Planned,,,,"More shop types: grocery, pharmacy, electronics",2026-12-26
+R-2.0,2.0,,,Planned,,,,Growth: reach and scale,2026-12-26

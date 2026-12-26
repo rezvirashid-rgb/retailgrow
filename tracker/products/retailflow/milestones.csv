@@ -1,7 +1,10 @@
-id,name,due,status,exit_criteria
-MS-01,Back office and till,,Done,Server tests and 20 shop tasks pass
-MS-02,Online shop steps 0 to 5,,Done,15 joined tasks pass and accessibility scan is clean
-MS-03,Outside documents and connectors,,Blocked,CBMS and SSLCommerz built from official documents
-MS-04,Staging,,Not started,20 shop tasks pass on a hosted copy
-MS-05,UAT and sign-off,,Not started,All release stories Passed; three sign-offs recorded
-MS-06,Production,,Not started,Deployed with rollback rehearsed
+id,name,due,status,exit_criteria,updated
+MS-01,Back office and till,,Done,Server tests and 20 shop tasks pass,2026-12-26
+MS-02,Online shop steps 0 to 5,,Done,15 joined tasks pass and accessibility scan is clean,2026-12-26
+MS-03,Outside documents and connectors,,Blocked,CBMS and SSLCommerz built from official documents,2026-12-26
+MS-04,Staging,,Not started,20 shop tasks pass on a hosted copy,2026-12-26
+MS-05,UAT and sign-off,,Not started,All release stories Passed; three sign-offs recorded,2026-12-26
+MS-06,Production,,Not started,Deployed with rollback rehearsed,2026-12-26
+MS-07,Version 1.1: daily gains,,Not started,Approved 1.1 stories Done and accepted,2026-12-26
+MS-08,Version 1.2: more shop types,,Not started,Approved 1.2 stories Done and accepted,2026-12-26
+MS-09,Version 2.0: growth,,Not started,Approved 2.0 stories Done and accepted,2026-12-26

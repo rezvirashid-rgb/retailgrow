@@ -1,4 +1,4 @@
-id,release_id,environment,status,date,commit,rollback_status,verified_by,notes
-D-01,R-0.1,Development,Deployed,2026-12-24,43ee174,Untested,,Temporary cloud build machine; CI green on this commit
-D-02,R-0.1,Staging,Not deployed,,,Not needed,,
-D-03,R-0.1,Production,Not deployed,,,Not needed,,
+id,release_id,environment,status,date,commit,rollback_status,verified_by,notes,updated
+D-01,R-0.1,Development,Deployed,2026-12-26,f848efd,Untested,,"Cloud build machine, temporary. CI green on this commit",2026-12-26
+D-02,R-0.1,Staging,Not deployed,,,Not needed,,,2026-12-26
+D-03,R-0.1,Production,Not deployed,,,Not needed,,,2026-12-26

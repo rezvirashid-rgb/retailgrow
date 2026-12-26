@@ -17,20 +17,21 @@ TABLES = {
     'modules': 'id name description',
     'features': 'id module_id parent_id name',
     'personas': 'id name needs',
-    'releases': 'id version date commit status qa_signoff product_signoff business_signoff notes',
-    'stories': 'id feature_id release_id persona_id story acceptance_criteria priority source status uat_status uat_by uat_date',
-    'tasks': 'id story_id title type owner depends_on estimate_days due status blocked_reason evidence',
+    'releases': 'id version date commit status qa_signoff product_signoff business_signoff notes updated',
+    'stories': 'id feature_id release_id persona_id story acceptance_criteria priority source status uat_status uat_by uat_date size built_date updated',
+    'tasks': 'id story_id title type owner depends_on estimate_days due status blocked_reason evidence updated',
     'tests': 'id story_id task_id level title automation last_result last_run_date last_run_commit',
-    'bugs': 'id story_id test_id title severity status found_date resolution fixed_in',
-    'gaps': 'id category ref title impact priority action owner status',
-    'risks': 'id title probability impact mitigation owner status',
-    'milestones': 'id name due status exit_criteria',
-    'deployments': 'id release_id environment status date commit rollback_status verified_by notes',
+    'bugs': 'id story_id test_id title severity status found_date resolution fixed_in updated',
+    'gaps': 'id category ref title impact priority action owner status updated',
+    'risks': 'id title probability impact mitigation owner status updated',
+    'milestones': 'id name due status exit_criteria updated',
+    'deployments': 'id release_id environment status date commit rollback_status verified_by notes updated',
     'docs': 'id type module_id title path status',
 }
 ALLOWED = {
     ('stories', 'priority'): ['Must', 'Should', 'Could', "Won't"],
-    ('stories', 'status'): ['Not started', 'In progress', 'Blocked', 'Done'],
+    ('stories', 'status'): ['Proposed', 'Not started', 'In progress', 'Blocked', 'Done'],
+    ('stories', 'size'): ['S', 'M', 'L'],
     ('stories', 'uat_status'): ['Not started', 'In progress', 'Passed', 'Failed'],
     ('tasks', 'status'): ['Not started', 'In progress', 'Blocked', 'Done'],
     ('tests', 'level'): ['unit', 'integration', 'e2e', 'manual', 'uat'],
@@ -59,6 +60,22 @@ REQUIRED = {
     'tasks': ['story_id', 'title', 'status'], 'tests': ['story_id', 'level', 'title', 'last_result'], 'deployments': ['release_id', 'environment', 'status'],
 }
 MANY = {('tasks', 'depends_on')}  # several ids separated by ;
+# Every row in these tables carries the date it last changed.
+DATED = ['stories', 'tasks', 'bugs', 'gaps', 'risks', 'milestones', 'releases', 'deployments']
+
+
+def real_date(text):
+    try: return datetime.date.fromisoformat(text) <= datetime.date.today() + datetime.timedelta(days=1)  # a day's grace for time zones
+    except ValueError: return False
+
+
+def agreed(data):
+    """Stories that are part of the plan. A Proposed one is an idea waiting for a yes."""
+    return [s for s in data['stories'] if s['status'] != 'Proposed']
+
+
+def last_update(data):
+    return max((r['updated'] for t in DATED for r in data[t] if r['updated']), default='-')
 
 
 def load(folder):
@@ -96,9 +113,16 @@ def check(data):
 
     tasks, tests = group(data['tasks'], 'story_id'), group(data['tests'], 'story_id')
     open_serious = {b['story_id'] for b in data['bugs'] if b['severity'] in ('S1', 'S2') and b['status'] in ('Open', 'In progress')}
+    for t in DATED:
+        for r in data[t]:
+            if not real_date(r['updated']): errors.append(f'{r["id"]}: updated "{r["updated"]}" must be a date (YYYY-MM-DD), not in the future')
     for s in data['stories']:
         i = s['id']
-        if not tasks.get(i): errors.append(f'{i}: a story needs at least one task')
+        if s['status'] == 'Proposed':
+            if not s['size']: errors.append(f'{i}: a Proposed story needs a size')
+        elif not tasks.get(i): errors.append(f'{i}: a story needs at least one task')
+        if s['status'] == 'Done' and not real_date(s['built_date']): errors.append(f'{i}: Done needs built_date, a date not in the future')
+        if s['status'] != 'Done' and s['built_date']: errors.append(f'{i}: built_date is set but the story is not Done')
         if s['status'] == 'Done':
             if any(t['status'] != 'Done' for t in tasks.get(i, [])): errors.append(f'{i}: Done, but a task is not Done')
             if not any(t['last_result'] == 'Pass' for t in tests.get(i, [])): warnings.append(f'{i}: Done without a passing test')
@@ -129,7 +153,7 @@ def check(data):
         if d['environment'] != 'Production' or d['status'] != 'Deployed': continue
         rel = ids['releases'][d['release_id']]
         if not all(rel[c] for c in ('qa_signoff', 'product_signoff', 'business_signoff')): errors.append(f'{d["id"]}: in production without all sign-offs on {rel["id"]}')
-        if any(s['uat_status'] != 'Passed' for s in data['stories'] if s['release_id'] == rel['id']): errors.append(f'{d["id"]}: in production with stories that have not passed UAT')
+        if any(s['uat_status'] != 'Passed' for s in agreed(data) if s['release_id'] == rel['id']): errors.append(f'{d["id"]}: in production with stories that have not passed UAT')
         if not any(x['release_id'] == rel['id'] and x['environment'] == 'Staging' and x['status'] == 'Deployed' for x in data['deployments']): errors.append(f'{d["id"]}: in production without a staging deployment')
     return errors, warnings
 
@@ -166,10 +190,10 @@ def table(head, rows):
 def views(data):
     by = {t: {r['id']: r for r in rows} for t, rows in data.items()}
     module_of = lambda s: by['features'][s['feature_id']]['module_id']
-    rows = [[m['name']] + measures(data, [s for s in data['stories'] if module_of(s) == m['id']]) for m in data['modules']]
-    rows.append(['**Total**'] + measures(data, data['stories']))
+    rows = [[m['name']] + measures(data, [s for s in agreed(data) if module_of(s) == m['id']]) for m in data['modules']]
+    rows.append(['**Total**'] + measures(data, agreed(data)))
     today = datetime.date.today().isoformat()
-    pending = [[s['id'], s['story'], s['priority'], s['status']] for s in data['stories'] if s['status'] != 'Done']
+    pending = [[s['id'], s['story'], s['priority'], s['status']] for s in agreed(data) if s['status'] != 'Done']
     blocked = [[t['id'], t['story_id'], t['title'], t['blocked_reason']] for t in data['tasks'] if t['status'] == 'Blocked']
     overdue = [[t['id'], t['title'], t['owner'], t['due']] for t in data['tasks'] if t['due'] and t['due'] < today and t['status'] != 'Done']
     bugs = [[b['id'], b['severity'], b['title'], b['status']] for b in sorted(data['bugs'], key=lambda b: b['severity']) if b['status'] in ('Open', 'In progress')]
@@ -200,21 +224,45 @@ def trace(data):
     for m in data['modules']:
         for f in (f for f in data['features'] if f['module_id'] == m['id']):
             parent = by['features'][f['parent_id']]['name'] + ' > ' if f['parent_id'] else ''
-            for s in (s for s in data['stories'] if s['feature_id'] == f['id']):
+            for s in (s for s in agreed(data) if s['feature_id'] == f['id']):
                 rows.append([m['name'], parent + f['name'], s['id'], s['source'], ' '.join(t['id'] for t in tasks.get(s['id'], [])),
                              ' '.join(f'{t["id"]}({t["last_result"]})' for t in tests.get(s['id'], [])) or 'none',
                              s['uat_status'], s['release_id'] or '-', ', '.join(d['environment'] for d in envs.get(s['release_id'], [])) or 'none'])
     return ['Module', 'Feature', 'Story', 'Requirement source', 'Tasks', 'Tests (last result)', 'UAT', 'Release', 'Deployed to'], rows
 
 
+def status_lists(data):
+    """Built, still to build, and proposed: the three lists people ask for."""
+    by = {t: {r['id']: r for r in rows} for t, rows in data.items()}
+    tests = group(data['tests'], 'story_id')
+    order = {m['id']: i for i, m in enumerate(data['modules'])}
+    place = lambda s: by['features'][s['feature_id']]
+    module = lambda s: by['modules'][place(s)['module_id']]['name']
+    version = lambda s: by['releases'][s['release_id']]['version'] if s['release_id'] else '-'
+    done = sorted((s for s in data['stories'] if s['status'] == 'Done'), key=lambda s: (order[place(s)['module_id']], s['id']))
+    todo = sorted((s for s in agreed(data) if s['status'] != 'Done'), key=lambda s: (version(s), s['id']))
+    ideas = sorted((s for s in data['stories'] if s['status'] == 'Proposed'), key=lambda s: (version(s), ALLOWED[('stories', 'priority')].index(s['priority']), s['id']))
+    passed = lambda s: 'Yes' if any(t['last_result'] == 'Pass' for t in tests.get(s['id'], [])) else 'No'
+    return [
+        ('Built', ['Story', 'Module', 'Feature', 'Built on', 'Updated', 'Passing test'], [[s['id'], module(s), place(s)['name'], s['built_date'], s['updated'], passed(s)] for s in done]),
+        ('Yet to be built', ['Story', 'Module', 'Feature', 'Status', 'Priority', 'Release', 'Updated'], [[s['id'], module(s), place(s)['name'], s['status'], s['priority'], version(s), s['updated']] for s in todo]),
+        ('Proposed', ['Story', 'Module', 'Feature', 'Priority', 'Size', 'Release', 'Updated'], [[s['id'], module(s), place(s)['name'], s['priority'], s['size'], version(s), s['updated']] for s in ideas]),
+    ]
+
+
 def write(folder, data, warnings):
     out = os.path.join(folder, 'reports'); os.makedirs(out, exist_ok=True)
     name = data['product'][0]['name'] if data['product'] else os.path.basename(folder)
     note = '<!-- Built by tracker/tracker.py. Edit the CSV files, not this file. -->\n'
-    md = [note, f'# {name}: delivery dashboard\n', f'Built {datetime.date.today().isoformat()}.\n']
+    lists = status_lists(data)
+    counts = f'**{len(lists[0][2])} built, {len(lists[1][2])} yet to be built, {len(lists[2][2])} proposed.** See [STATUS.md](STATUS.md) for each one.'
+    md = [note, f'# {name}: delivery dashboard\n', f'Last updated {last_update(data)}.\n', counts + '\n']
     for title, head, rows in views(data): md += [f'## {title}\n', table(head, rows)]
     if warnings: md += ['## Traceability warnings\n', '\n'.join('- ' + w for w in warnings) + '\n']
     open(os.path.join(out, 'DASHBOARD.md'), 'w', encoding='utf-8').write('\n'.join(md))
+    st = [note, f'# {name}: what is built and what is not\n', f'Last updated {last_update(data)}. Proposed items are ideas that nobody has approved yet.\n']
+    for title, head, rows in lists: st += [f'## {title} ({len(rows)})\n', table(head, rows)]
+    open(os.path.join(out, 'STATUS.md'), 'w', encoding='utf-8').write('\n'.join(st))
     head, rows = trace(data)
     open(os.path.join(out, 'TRACEABILITY.md'), 'w', encoding='utf-8').write('\n'.join([note, f'# {name}: requirement to production\n', table(head, rows)]))
     workbook(os.path.join(out, 'Tracker.xlsx'), data)
@@ -247,12 +295,13 @@ def workbook(path, data):
     n, t = len(data['stories']) + 500, len(data['tasks']) + 500
     col = lambda tbl, c: get_column_letter(TABLES[tbl].split().index(c) + 1)
     rng = lambda tbl, c, last: f"'{tbl.title()}'!${col(tbl, c)}$2:${col(tbl, c)}${last}"
-    live = [('Stories', f'=COUNTA({rng("stories", "id", n)})'),
+    live = [('Stories agreed', f'=COUNTA({rng("stories", "id", n)})-COUNTIF({rng("stories", "status", n)},"Proposed")'),
             ('Stories done', f'=IFERROR(COUNTIF({rng("stories", "status", n)},"Done")/B2,0)'),
             ('Tasks done', f'=IFERROR(COUNTIF({rng("tasks", "status", t)},"Done")/COUNTA({rng("tasks", "id", t)}),0)'),
             ('UAT passed', f'=IFERROR(COUNTIF({rng("stories", "uat_status", n)},"Passed")/B2,0)'),
             ('Blocked tasks', f'=COUNTIF({rng("tasks", "status", t)},"Blocked")'),
             ('Open bugs', f'=COUNTIF({rng("bugs", "status", 1000)},"Open")+COUNTIF({rng("bugs", "status", 1000)},"In progress")'),
+            ('Proposed features', f'=COUNTIF({rng("stories", "status", n)},"Proposed")'),
             ('Open gaps', f'=COUNTIF({rng("gaps", "status", 1000)},"Open")+COUNTIF({rng("gaps", "status", 1000)},"In progress")')]
     dash.append(['Measure', 'Value'])
     for i, (label, formula) in enumerate(live, 2):
@@ -260,6 +309,8 @@ def workbook(path, data):
         if i in (3, 4, 5): dash.cell(i, 2).number_format = '0%'
     for c in dash[1]: c.font = Font(bold=True, color='FFFFFF'); c.fill = PatternFill('solid', fgColor='005F60')
     dash.column_dimensions['A'].width = 24; dash.column_dimensions['B'].width = 14
+    dash.append(['Last updated', last_update(data)])
+    for title, head, rows in status_lists(data): sheet(title, head, rows)
     for tbl, cols in TABLES.items():
         head = cols.split()
         ws = sheet(tbl.title(), head, [[r[c] for c in head] for r in data[tbl]])
