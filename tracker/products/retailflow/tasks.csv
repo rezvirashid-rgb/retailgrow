@@ -1,0 +1,81 @@
+id,story_id,title,type,owner,depends_on,estimate_days,due,status,blocked_reason,evidence
+T-001,US-001,"Sign-in, refresh, lockout, two-step",Backend,Claude Code,,,,Done,,6f4f613
+T-002,US-001,Sign-in screens,Frontend,Claude Code,,,,Done,,423cecd
+T-003,US-002,Permission and store checks,Backend,Claude Code,,,,Done,,6f4f613
+T-004,US-002,Roles and employees screens,Frontend,Claude Code,,,,Done,,b849074
+T-005,US-003,Row-level security and route sweep,Backend,Claude Code,,,,Done,,5101441
+T-006,US-004,Audit trail,Backend,Claude Code,,,,Done,,6f4f613
+T-007,US-004,Audit log screen,Frontend,Claude Code,,,,Done,,b849074
+T-008,US-005,Console API,Backend,Claude Code,,,,Done,,da04389
+T-009,US-005,Console screens,Frontend,Claude Code,,,,Done,,da04389
+T-010,US-006,"Products, variants, categories",Backend,Claude Code,,,,Done,,e9c0a87
+T-011,US-006,Product screens,Frontend,Claude Code,,,,Done,,a582e87
+T-012,US-007,Import with dry run,Backend,Claude Code,,,,Done,,e9c0a87
+T-013,US-008,Price lists,Backend,Claude Code,,,,Done,,e9c0a87
+T-014,US-008,Price screens,Frontend,Claude Code,,,,Done,,a582e87
+T-015,US-009,Offers and coupons,Backend,Claude Code,,,,Done,,e9c0a87
+T-016,US-009,Offer screens,Frontend,Claude Code,,,,Done,,a582e87
+T-017,US-010,Customers and consent,Backend,Claude Code,,,,Done,,e9c0a87
+T-018,US-010,Customer screens,Frontend,Claude Code,,,,Done,,b849074
+T-019,US-011,CRM services,Backend,Claude Code,,,,Done,,80ed0a9
+T-020,US-011,CRM screens,Frontend,Claude Code,,,,Done,,b849074
+T-021,US-012,"Checkout, shifts",Backend,Claude Code,,,,Done,,bc65b33
+T-022,US-012,Till screen,Frontend,Claude Code,,,,Done,,cbb80be
+T-023,US-013,PIN approval,Backend,Claude Code,,,,Done,,bc65b33
+T-024,US-013,Approval dialog,Frontend,Claude Code,,,,Done,,cbb80be
+T-025,US-014,Shifts,Backend,Claude Code,,,,Done,,bc65b33
+T-026,US-014,Shift screens,Frontend,Claude Code,,,,Done,,5671288
+T-027,US-015,Offline sale sync,Backend,Claude Code,,,,Done,,97b2d2b
+T-028,US-015,Offline till,Frontend,Claude Code,,,,Done,,da04389
+T-029,US-016,Returns,Backend,Claude Code,,,,Done,,bc65b33
+T-030,US-016,Return screens,Frontend,Claude Code,,,,Done,,5671288
+T-031,US-017,Orders,Backend,Claude Code,,,,Done,,bc65b33
+T-032,US-017,Order screens,Frontend,Claude Code,,,,Done,,5671288
+T-033,US-018,Stock ledger,Backend,Claude Code,,,,Done,,e9c0a87
+T-034,US-018,Stock screens,Frontend,Claude Code,,,,Done,,b849074
+T-035,US-019,Transfers,Backend,Claude Code,,,,Done,,74b0e7c
+T-036,US-019,Transfer screens,Frontend,Claude Code,,,,Done,,b849074
+T-037,US-020,Counts,Backend,Claude Code,,,,Done,,74b0e7c
+T-038,US-020,Count screens,Frontend,Claude Code,,,,Done,,b849074
+T-039,US-021,Purchase orders and receipts,Backend,Claude Code,,,,Done,,74b0e7c
+T-040,US-021,Purchasing screens,Frontend,Claude Code,,,,Done,,b849074
+T-041,US-022,Matching and returns,Backend,Claude Code,,,,Done,,74b0e7c
+T-042,US-022,Invoice screens,Frontend,Claude Code,,,,Done,,b849074
+T-043,US-023,Ledger and periods,Backend,Claude Code,,,,Done,,e7aa7a5
+T-044,US-023,Finance screens,Frontend,Claude Code,,,,Done,,b849074
+T-045,US-024,Expenses and payments,Backend,Claude Code,,,,Done,,e7aa7a5
+T-046,US-024,Money screens,Frontend,Claude Code,,,,Done,,b849074
+T-047,US-025,Loyalty,Backend,Claude Code,,,,Done,,9c8133c
+T-048,US-025,Loyalty screen,Frontend,Claude Code,,,,Done,,b849074
+T-049,US-026,Campaigns and delivery,Backend,Claude Code,,,,Done,,9c8133c
+T-050,US-026,Marketing screens,Frontend,Claude Code,,,,Done,,b849074
+T-051,US-027,Analytics,Backend,Claude Code,,,,Done,,80ed0a9
+T-052,US-027,Dashboard,Frontend,Claude Code,,,,Done,,423cecd
+T-053,US-027,Reports,Frontend,Claude Code,,,,Done,,b849074
+T-054,US-028,"Keys, public API, webhooks",Backend,Claude Code,,,,Done,,97b2d2b
+T-055,US-028,Developer screens,Frontend,Claude Code,,,,Done,,da04389
+T-056,US-029,"Payment adapters, tested against stand-ins",Backend,Claude Code,,,,Done,,9c8133c
+T-057,US-030,Shop API,Backend,Claude Code,,,,Done,,d3bcf06
+T-058,US-030,"Listing, filters, search",Frontend,Claude Code,,,,Done,,a04444d
+T-059,US-031,"Bag, checkout, tracking",Backend,Claude Code,,,,Done,,d3bcf06
+T-060,US-031,Checkout pages,Frontend,Claude Code,,,,Done,,a04444d
+T-061,US-032,"Code sign-in, wish list, reviews",Backend,Claude Code,,,,Done,,d3bcf06
+T-062,US-032,Account pages,Frontend,Claude Code,,,,Done,,a04444d
+T-063,US-033,Street and Wardrobe room,Frontend,Claude Code,,,,Done,,d8e1319
+T-064,US-033,Five more rooms,Frontend,Claude Code,,,,Done,,dacfb45
+T-065,US-034,"Viewer, flying bag, tracker",Frontend,Claude Code,,,,Done,,9c27bf3
+T-066,US-035,"Setup, products, rooms, reviews, figures",Frontend,Claude Code,,,,Done,,9d92f6a
+T-067,US-036,Scan and fix screens,Quality,Claude Code,,,,Done,,43ee174
+T-068,US-037,Tax engine and country packs,Backend,Claude Code,,,,Done,,5db585d
+T-069,US-037,Country editor,Frontend,Claude Code,,,,Done,,da04389
+T-070,US-038,Country behaviour in sales,Backend,Claude Code,,,,Done,,bc65b33
+T-071,US-039,Get the CBMS specification from ird.gov.np,Analysis,Unassigned,,,,Blocked,The official documents are on a site this build machine may not reach; access not yet approved,
+T-072,US-039,Build the connector,Backend,Unassigned,T-071,,,Not started,,
+T-073,US-040,Get SSLCommerz and bKash documents,Analysis,Unassigned,,,,Blocked,The official documents are on a site this build machine may not reach; access not yet approved,
+T-074,US-040,"Build SSLCommerz, then bKash",Backend,Unassigned,T-073,,,Not started,,
+T-075,US-041,Choose hosting and domain,DevOps,Unassigned,,,,Not started,,
+T-076,US-041,Deploy to staging,DevOps,Unassigned,T-075,,,Not started,,
+T-077,US-042,Run UAT by role,QA,Unassigned,,,,Not started,,
+T-078,US-042,"Accountant review for BD, NP, US",Business,Unassigned,,,,Not started,,
+T-079,US-043,Write and rehearse rollback,DevOps,Unassigned,,,,Not started,,
+T-080,US-044,Add browser tests to CI,DevOps,Unassigned,,,,Not started,,

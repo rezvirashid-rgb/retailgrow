@@ -1,0 +1,3 @@
+id,version,date,commit,status,qa_signoff,product_signoff,business_signoff,notes
+R-0.1,0.1.0,,43ee174,In testing,,,,Everything built so far. No version tag yet. Not signed off.
+R-0.2,0.2.0,,,Planned,,,,Items blocked on outside documents

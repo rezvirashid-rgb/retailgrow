@@ -1,0 +1,7 @@
+id,name,due,status,exit_criteria
+MS-01,Back office and till,,Done,Server tests and 20 shop tasks pass
+MS-02,Online shop steps 0 to 5,,Done,15 joined tasks pass and accessibility scan is clean
+MS-03,Outside documents and connectors,,Blocked,CBMS and SSLCommerz built from official documents
+MS-04,Staging,,Not started,20 shop tasks pass on a hosted copy
+MS-05,UAT and sign-off,,Not started,All release stories Passed; three sign-offs recorded
+MS-06,Production,,Not started,Deployed with rollback rehearsed

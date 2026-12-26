@@ -1,0 +1,10 @@
+id,name,needs
+P-OWN,Business owner,Sees every store and the books; sets rules and approves
+P-MGR,Store manager,"Runs a store: approvals, stock and staff follow-up"
+P-CSH,Cashier,"Sells quickly at the counter, also without a connection"
+P-INV,Inventory operator,"Receives, moves and counts stock"
+P-ACC,Accountant,"Books, ledgers, tax and expenses"
+P-MKT,Marketing manager,"Segments, campaigns and loyalty"
+P-SHP,Online shopper,"Finds, buys and follows an order, often on a phone"
+P-ADM,Platform admin,Runs the service for many businesses and countries
+P-DEV,Integrating developer,Connects other systems through the API

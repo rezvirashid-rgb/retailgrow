@@ -1,0 +1,15 @@
+id,category,ref,title,impact,priority,action,owner,status
+G-01,Integration,M-CTY,Nepal CBMS connector not written,Cannot be used where CBMS reporting is required,P1,"Approve access to ird.gov.np, then build",Unassigned,Open
+G-02,Business,M-CTY,Tax rates and invoice layouts not confirmed by an accountant,Risk of non-compliant invoices,P1,Accountant review per country,Unassigned,Open
+G-03,Business,M-OPS,No user acceptance testing or sign-off,Release cannot go to production,P1,Plan UAT by role,Unassigned,Open
+G-04,Technical,M-OPS,No staging or production environment,Nothing can be used outside the build machine,P1,Choose hosting and deploy staging,Unassigned,Open
+G-05,Technical,M-OPS,No written or rehearsed rollback,A bad release is slow to undo; database changes only go forward,P1,Write procedure: previous image plus backup restore,Unassigned,Open
+G-06,Integration,M-INT,"bKash, Nagad, SSLCommerz and Fonepay are confirmed by staff",Extra work and fraud risk,P2,"Automatic confirmation, SSLCommerz first",Unassigned,Open
+G-07,Integration,M-INT,Payment and messaging providers tested only against stand-ins,Live behaviour unknown,P2,Test with sandbox and merchant accounts,Unassigned,Open
+G-08,Functional,M-SEL,"Barcode scanner, receipt printer and cash drawer not tried",Counter setup may need changes,P2,Try with real hardware,Unassigned,Open
+G-09,Technical,M-WEB,3D shop not tried on a real phone,Speed on common phones unknown,P2,Test on two mid-range phones,Unassigned,Open
+G-10,Technical,M-OPS,"Browser tests are run by hand, not in CI",Screen faults can slip in,P2,Add to CI,Unassigned,Open
+G-11,Security,M-OPS,No outside penetration test,Unknown weaknesses on a public server,P2,Commission before production,Unassigned,Open
+G-12,Technical,M-OPS,Alert routing not set up,Failures may go unnoticed,P2,Connect metrics and logs to alerts,Unassigned,Open
+G-13,Technical,M-RPT,Report export and queue throughput not measured,Unknown limits at scale,P3,Add to load test,Unassigned,Open
+G-14,Functional,M-WEB,No courier booking; tracking numbers typed by staff,Manual work per order,P3,"Decide on Pathao, Steadfast, RedX",Unassigned,Open

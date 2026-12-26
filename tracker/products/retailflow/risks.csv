@@ -1,0 +1,7 @@
+id,title,probability,impact,mitigation,owner,status
+R-01,Used for real sales before tax and invoice review,3,5,Keep sign-off as a release condition,Unassigned,Open
+R-02,Real money taken with a provider never tested live,3,5,Sandbox and small live test before launch,Unassigned,Open
+R-03,Staff confirm a bKash payment that never arrived,3,4,Check own account before confirming; automate,Unassigned,Open
+R-04,Release cannot be undone quickly,3,4,Write and rehearse rollback,Unassigned,Open
+R-05,3D shop too slow on common phones,3,3,Real-phone test; Simple view exists,Unassigned,Open
+R-06,No named owners or dates on open work,4,3,Assign owners and dates at next planning,Unassigned,Open

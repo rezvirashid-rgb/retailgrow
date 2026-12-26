@@ -25,6 +25,7 @@ The seed prints the demo logins. They are public, so never load demo data on a s
 | [Online shop guide](docs/ONLINE-SHOP-GUIDE.md) | For the business that runs a shop |
 | [Runbook](docs/RUNBOOK.md) | Installing, updating, backups, when something is wrong |
 | [Staff procedures](docs/SOP.md) | Daily, weekly and month-end work for shop staff |
+| [Delivery tracker](tracker/README.md) | Stories, tasks, tests, bugs, gaps, releases and the progress dashboard |
 | [Coverage](docs/coverage.md) | Every line of the requirements, where it is and how it is tested |
 | [Plan](docs/PLAN.md), [online shop plan](docs/ONLINE-SHOP-PLAN.md), [design](docs/DESIGN.md), [progress](docs/PROGRESS.md) | How it was decided |
 

@@ -1,0 +1,12 @@
+id,type,module_id,title,path,status
+DOC-01,Requirements,,Build plan and scope,docs/PLAN.md,Current
+DOC-02,Requirements,M-WEB,Online shop plan,docs/ONLINE-SHOP-PLAN.md,Current
+DOC-03,Requirements,,Coverage of the design document,docs/coverage.md,Current
+DOC-04,API,M-INT,"OpenAPI, generated at /api/v1/openapi.json",server/src/shared/openapi.ts,Current
+DOC-05,Technical,,Design system,docs/DESIGN.md,Current
+DOC-06,Technical,,Progress and resume notes,docs/PROGRESS.md,Current
+DOC-07,Operations,M-OPS,Runbook,docs/RUNBOOK.md,Current
+DOC-08,Operations,,Staff procedures,docs/SOP.md,Current
+DOC-09,Operations,M-WEB,Online shop guide,docs/ONLINE-SHOP-GUIDE.md,Current
+DOC-10,Technical,,20-task shop test,docs/SHOP-TEST.md,Current
+DOC-11,Change log,,Change log,CHANGELOG.md,Current

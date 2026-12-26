@@ -1,0 +1,42 @@
+id,module_id,parent_id,name
+F-001,M-PLT,,Sign-in and sessions
+F-002,M-PLT,,Roles and permissions
+F-003,M-PLT,,Business isolation
+F-004,M-PLT,,Audit log
+F-005,M-PLT,,Plans and platform console
+F-006,M-CAT,,Products
+F-007,M-CAT,F-006,Import from CSV
+F-008,M-CAT,,Price lists
+F-009,M-CAT,,Offers and coupons
+F-010,M-CRM,,Customer profiles
+F-011,M-CRM,,"Groups, follow-ups and complaints"
+F-012,M-SEL,,Point of sale
+F-013,M-SEL,F-012,Supervisor approval
+F-014,M-SEL,F-012,Shifts and cash count
+F-015,M-SEL,F-012,Offline selling
+F-016,M-SEL,,Returns
+F-017,M-SEL,,Orders and delivery
+F-018,M-STK,,Stock ledger
+F-019,M-STK,,Transfers
+F-020,M-STK,,Stock counts
+F-021,M-PUR,,Purchase orders and receiving
+F-022,M-PUR,F-021,Invoice matching and supplier returns
+F-023,M-FIN,,Double-entry accounting
+F-024,M-FIN,,Expenses and party payments
+F-025,M-MKT,,Loyalty
+F-026,M-MKT,,Campaigns and messaging
+F-027,M-RPT,,Dashboard and analytics
+F-028,M-INT,,Public API and webhooks
+F-029,M-INT,,"Payment links (Khalti, eSewa, Stripe)"
+F-030,M-WEB,,Catalogue and search
+F-031,M-WEB,,Checkout and tracking
+F-032,M-WEB,,Shopper accounts and reviews
+F-033,M-WEB,,3D journey
+F-034,M-WEB,F-033,Product viewer and parcel tracker
+F-035,M-WEB,,Shop back office
+F-036,M-WEB,,Accessibility
+F-037,M-CTY,,Country packs
+F-038,M-CTY,,"Bangladesh, Nepal and US selling"
+F-039,M-CTY,,Nepal tax office connector (CBMS)
+F-040,M-INT,,Automatic payment in Bangladesh
+F-041,M-OPS,,Release readiness
